@@ -1,41 +1,7 @@
 
+import { Link } from 'react-router-dom'
 import { ArrowUpRight, Bike } from 'lucide-react'
-
-const bikes = [
-  {
-    id: 1,
-    name: 'Mountain Bike',
-    category: 'OFF-ROAD SERIES',
-    description: 'Explore challenging trails and discover new adventures.',
-    price: 'Rp15.000',
-    unit: '/ hour',
-    image:
-      'https://images.unsplash.com/photo-1511994298241-608e28f14fde?auto=format&fit=crop&w=1000&q=85',
-    tag: 'ADVENTURE',
-  },
-  {
-    id: 2,
-    name: 'City Bike',
-    category: 'URBAN SERIES',
-    description: 'Enjoy a comfortable ride through the city streets.',
-    price: 'Rp10.000',
-    unit: '/ hour',
-    image:
-      'https://images.unsplash.com/photo-1485965120184-e220f721d03e?auto=format&fit=crop&w=1000&q=85',
-    tag: 'POPULAR',
-  },
-  {
-    id: 3,
-    name: 'Road Bike',
-    category: 'PERFORMANCE SERIES',
-    description: 'Experience speed, efficiency, and longer journeys.',
-    price: 'Rp20.000',
-    unit: '/ hour',
-    image:
-      'https://images.unsplash.com/photo-1507035895480-2b3156c31fc8?auto=format&fit=crop&w=1000&q=85',
-    tag: 'PERFORMANCE',
-  },
-]
+import { bikes } from '../../data/bikes'
 
 function BikeSection() {
   return (
@@ -81,13 +47,13 @@ function BikeSection() {
                   {bike.tag}
                 </span>
 
-                <button
-                  type="button"
+                <Link
+                  to={`/bikes/${bike.slug}`}
                   aria-label={`View ${bike.name}`}
                   className="absolute bottom-5 right-5 flex h-11 w-11 items-center justify-center rounded-full bg-white text-[#17251D] transition group-hover:bg-[#C6F36B]"
                 >
                   <ArrowUpRight size={20} />
-                </button>
+                </Link>
               </div>
 
               {/* Content */}
@@ -104,14 +70,17 @@ function BikeSection() {
                   {bike.description}
                 </p>
 
+                {/* Price */}
                 <div className="mt-6 flex items-end justify-between border-t border-[#E8EAE4] pt-5">
                   <div>
-                    <p className="text-xs text-[#858D83]">Starting from</p>
+                    <p className="text-xs text-[#858D83]">
+                      Starting from
+                    </p>
 
                     <p className="mt-1 font-['Space_Grotesk'] text-xl font-bold text-[#17251D]">
-                      {bike.price}
+                      Rp{bike.price.toLocaleString('id-ID')}
                       <span className="ml-1 text-xs font-normal text-[#858D83]">
-                        {bike.unit}
+                        / {bike.unit}
                       </span>
                     </p>
                   </div>

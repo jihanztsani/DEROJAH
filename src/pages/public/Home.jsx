@@ -6,6 +6,7 @@ import BikeSection from '../../components/bikes/BikeSection'
 import HowItWorks from '../../components/common/HowItWorks'
 import AboutSection from '../../components/common/AboutSection'
 import Footer from '../../components/common/Footer'
+import LocationSection from '../../components/common/LocationSection'
 
 function Home() {
   return (
@@ -144,6 +145,11 @@ function Home() {
           ABOUT DEROJAH SECTION
       ========================= */}
       <AboutSection />
+
+      {/* =========================
+          LOCATION SECTION
+      ========================= */}
+      <LocationSection />
 
       {/* =========================
           FOOTER
