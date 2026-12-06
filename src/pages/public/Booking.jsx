@@ -10,7 +10,6 @@ import {
   UserRound,
   Phone,
   Mail,
-  CreditCard,
   ShieldCheck,
 } from 'lucide-react'
 
@@ -25,24 +24,25 @@ function Booking() {
   const [customerEmail, setCustomerEmail] = useState('')
   const [notes, setNotes] = useState('')
 
-  // Jika customer membuka halaman ini tanpa memilih sepeda,
-  // arahkan kembali ke katalog.
+  // Jika tidak ada data booking, arahkan kembali ke katalog
   if (!booking?.bike) {
     return (
-      <main className="flex min-h-screen flex-col items-center justify-center bg-[#F3F2EA] px-6 text-center">
-        <Bike size={48} className="text-[#52704C]" />
+      <main className="flex min-h-screen flex-col items-center justify-center bg-[#F5F5F5] px-6 text-center">
+        <div className="flex h-16 w-16 items-center justify-center rounded-full bg-[#E5E5E5] text-[#333333]">
+          <Bike size={30} />
+        </div>
 
-        <h1 className="mt-5 font-['Space_Grotesk'] text-3xl font-bold text-[#17251D]">
+        <h1 className="mt-5 font-['Space_Grotesk'] text-3xl font-bold text-[#111111]">
           No Booking Found
         </h1>
 
-        <p className="mt-3 text-sm text-[#777F75]">
+        <p className="mt-3 text-sm text-[#777777]">
           Please select a bicycle and rental schedule first.
         </p>
 
         <Link
           to="/bikes"
-          className="mt-6 rounded-full bg-[#17251D] px-6 py-3 text-sm font-bold text-white"
+          className="mt-6 rounded-full bg-[#111111] px-6 py-3 text-sm font-bold text-white transition hover:bg-[#333333]"
         >
           Browse Bikes
         </Link>
@@ -95,26 +95,26 @@ function Booking() {
   }
 
   return (
-    <main className="min-h-screen bg-[#F3F2EA]">
+    <main className="min-h-screen bg-[#F5F5F5]">
 
       {/* HEADER */}
-      <header className="bg-[#17251D] px-6 py-5 text-white lg:px-10">
+      <header className="bg-[#111111] px-6 py-5 text-white lg:px-10">
         <div className="mx-auto flex max-w-7xl items-center justify-between">
 
           <Link to="/" className="flex items-center gap-3">
-            <span className="flex h-10 w-10 items-center justify-center rounded-full bg-[#C6F36B] text-[#17251D]">
+            <span className="flex h-10 w-10 items-center justify-center rounded-full bg-white text-[#111111]">
               <Bike size={22} />
             </span>
 
             <span className="font-['Space_Grotesk'] text-2xl font-bold">
-              DEROJAH<span className="text-[#C6F36B]">.</span>
+              DEROJAH<span className="text-[#999999]">.</span>
             </span>
           </Link>
 
           <Link
             to={`/bikes/${bike.slug}`}
             state={booking}
-            className="flex items-center gap-2 text-sm text-white/70 transition hover:text-[#C6F36B]"
+            className="flex items-center gap-2 text-sm text-white/70 transition hover:text-white"
           >
             <ArrowLeft size={17} />
             Back to Schedule
@@ -127,15 +127,15 @@ function Booking() {
       <div className="mx-auto max-w-7xl px-6 py-10 lg:px-10 lg:py-14">
 
         <div className="mb-9">
-          <p className="text-xs font-bold tracking-[0.2em] text-[#52704C]">
+          <p className="text-xs font-bold tracking-[0.2em] text-[#777777]">
             BOOKING
           </p>
 
-          <h1 className="mt-2 font-['Space_Grotesk'] text-3xl font-bold text-[#17251D] sm:text-4xl">
-            Confirm Your Booking<span className="text-[#8A9488]">.</span>
+          <h1 className="mt-2 font-['Space_Grotesk'] text-3xl font-bold tracking-tight text-[#111111] sm:text-4xl">
+            Confirm Your Booking<span className="text-[#999999]">.</span>
           </h1>
 
-          <p className="mt-3 text-sm text-[#858D83]">
+          <p className="mt-3 text-sm text-[#888888]">
             Review your rental details and complete your information.
           </p>
         </div>
@@ -145,17 +145,17 @@ function Booking() {
           {/* LEFT: CUSTOMER FORM */}
           <section>
 
-            <div className="flex items-center gap-3 border-b border-[#DDE1D8] pb-5">
-              <span className="flex h-10 w-10 items-center justify-center rounded-full bg-[#E2EBD9] text-[#304D38]">
+            <div className="flex items-center gap-3 border-b border-[#DDDDDD] pb-5">
+              <span className="flex h-10 w-10 items-center justify-center rounded-full bg-[#E5E5E5] text-[#333333]">
                 <UserRound size={19} />
               </span>
 
               <div>
-                <h2 className="font-['Space_Grotesk'] text-xl font-bold text-[#17251D]">
+                <h2 className="font-['Space_Grotesk'] text-xl font-bold text-[#111111]">
                   Customer Information
                 </h2>
 
-                <p className="mt-1 text-xs text-[#858D83]">
+                <p className="mt-1 text-xs text-[#888888]">
                   Enter your contact details.
                 </p>
               </div>
@@ -167,15 +167,15 @@ function Booking() {
               <div>
                 <label
                   htmlFor="customerName"
-                  className="mb-2 block text-sm font-semibold text-[#17251D]"
+                  className="mb-2 block text-sm font-semibold text-[#222222]"
                 >
-                  Full Name <span className="text-red-500">*</span>
+                  Full Name <span className="text-[#777777]">*</span>
                 </label>
 
                 <div className="relative">
                   <UserRound
                     size={17}
-                    className="absolute left-4 top-1/2 -translate-y-1/2 text-[#858D83]"
+                    className="absolute left-4 top-1/2 -translate-y-1/2 text-[#888888]"
                   />
 
                   <input
@@ -185,7 +185,7 @@ function Booking() {
                     onChange={(event) => setCustomerName(event.target.value)}
                     placeholder="Enter your full name"
                     required
-                    className="w-full rounded-lg border border-[#DDE1D8] bg-white/60 py-3.5 pl-11 pr-4 text-sm text-[#17251D] outline-none transition placeholder:text-[#A3AAA0] focus:border-[#52704C]"
+                    className="w-full rounded-lg border border-[#DDDDDD] bg-white py-3.5 pl-11 pr-4 text-sm text-[#111111] outline-none transition placeholder:text-[#AAAAAA] focus:border-[#111111] focus:ring-1 focus:ring-[#111111]"
                   />
                 </div>
               </div>
@@ -194,15 +194,15 @@ function Booking() {
               <div>
                 <label
                   htmlFor="customerPhone"
-                  className="mb-2 block text-sm font-semibold text-[#17251D]"
+                  className="mb-2 block text-sm font-semibold text-[#222222]"
                 >
-                  Phone Number <span className="text-red-500">*</span>
+                  Phone Number <span className="text-[#777777]">*</span>
                 </label>
 
                 <div className="relative">
                   <Phone
                     size={17}
-                    className="absolute left-4 top-1/2 -translate-y-1/2 text-[#858D83]"
+                    className="absolute left-4 top-1/2 -translate-y-1/2 text-[#888888]"
                   />
 
                   <input
@@ -212,11 +212,11 @@ function Booking() {
                     onChange={(event) => setCustomerPhone(event.target.value)}
                     placeholder="e.g. 081234567890"
                     required
-                    className="w-full rounded-lg border border-[#DDE1D8] bg-white/60 py-3.5 pl-11 pr-4 text-sm text-[#17251D] outline-none transition placeholder:text-[#A3AAA0] focus:border-[#52704C]"
+                    className="w-full rounded-lg border border-[#DDDDDD] bg-white py-3.5 pl-11 pr-4 text-sm text-[#111111] outline-none transition placeholder:text-[#AAAAAA] focus:border-[#111111] focus:ring-1 focus:ring-[#111111]"
                   />
                 </div>
 
-                <p className="mt-2 text-xs text-[#858D83]">
+                <p className="mt-2 text-xs text-[#888888]">
                   Make sure your phone number is active.
                 </p>
               </div>
@@ -225,7 +225,7 @@ function Booking() {
               <div>
                 <label
                   htmlFor="customerEmail"
-                  className="mb-2 block text-sm font-semibold text-[#17251D]"
+                  className="mb-2 block text-sm font-semibold text-[#222222]"
                 >
                   Email Address
                 </label>
@@ -233,7 +233,7 @@ function Booking() {
                 <div className="relative">
                   <Mail
                     size={17}
-                    className="absolute left-4 top-1/2 -translate-y-1/2 text-[#858D83]"
+                    className="absolute left-4 top-1/2 -translate-y-1/2 text-[#888888]"
                   />
 
                   <input
@@ -242,7 +242,7 @@ function Booking() {
                     value={customerEmail}
                     onChange={(event) => setCustomerEmail(event.target.value)}
                     placeholder="Enter your email address"
-                    className="w-full rounded-lg border border-[#DDE1D8] bg-white/60 py-3.5 pl-11 pr-4 text-sm text-[#17251D] outline-none transition placeholder:text-[#A3AAA0] focus:border-[#52704C]"
+                    className="w-full rounded-lg border border-[#DDDDDD] bg-white py-3.5 pl-11 pr-4 text-sm text-[#111111] outline-none transition placeholder:text-[#AAAAAA] focus:border-[#111111] focus:ring-1 focus:ring-[#111111]"
                   />
                 </div>
               </div>
@@ -251,10 +251,11 @@ function Booking() {
               <div>
                 <label
                   htmlFor="notes"
-                  className="mb-2 block text-sm font-semibold text-[#17251D]"
+                  className="mb-2 block text-sm font-semibold text-[#222222]"
                 >
                   Additional Notes
-                  <span className="ml-2 text-xs font-normal text-[#858D83]">
+
+                  <span className="ml-2 text-xs font-normal text-[#888888]">
                     (Optional)
                   </span>
                 </label>
@@ -265,20 +266,20 @@ function Booking() {
                   value={notes}
                   onChange={(event) => setNotes(event.target.value)}
                   placeholder="Any additional information..."
-                  className="w-full resize-none rounded-lg border border-[#DDE1D8] bg-white/60 px-4 py-3 text-sm text-[#17251D] outline-none transition placeholder:text-[#A3AAA0] focus:border-[#52704C]"
+                  className="w-full resize-none rounded-lg border border-[#DDDDDD] bg-white px-4 py-3 text-sm text-[#111111] outline-none transition placeholder:text-[#AAAAAA] focus:border-[#111111] focus:ring-1 focus:ring-[#111111]"
                 />
               </div>
 
               {/* SUBMIT */}
               <button
                 type="submit"
-                className="flex w-full items-center justify-center gap-3 rounded-full bg-[#17251D] px-7 py-4 text-sm font-bold text-white transition hover:bg-[#304D38]"
+                className="flex w-full items-center justify-center gap-3 rounded-full bg-[#111111] px-7 py-4 text-sm font-bold text-white transition hover:bg-[#333333]"
               >
                 Continue to Payment
                 <ArrowRight size={18} />
               </button>
 
-              <p className="text-center text-xs text-[#858D83]">
+              <p className="text-center text-xs text-[#888888]">
                 Please ensure your information is correct before continuing.
               </p>
 
@@ -288,14 +289,14 @@ function Booking() {
           {/* RIGHT: BOOKING SUMMARY */}
           <aside className="lg:sticky lg:top-8">
 
-            <div className="rounded-xl border border-[#DDE1D8] bg-white/50 p-5 sm:p-6">
+            <div className="rounded-xl border border-[#DDDDDD] bg-white p-5 sm:p-6">
 
-              <div className="flex items-center justify-between border-b border-[#DDE1D8] pb-5">
-                <h2 className="font-['Space_Grotesk'] text-xl font-bold text-[#17251D]">
+              <div className="flex items-center justify-between border-b border-[#EEEEEE] pb-5">
+                <h2 className="font-['Space_Grotesk'] text-xl font-bold text-[#111111]">
                   Booking Summary
                 </h2>
 
-                <span className="rounded-full bg-[#E2EBD9] px-3 py-1 text-[10px] font-bold text-[#304D38]">
+                <span className="rounded-full bg-[#F0F0F0] px-3 py-1 text-[10px] font-bold tracking-wider text-[#444444]">
                   REVIEW
                 </span>
               </div>
@@ -305,39 +306,39 @@ function Booking() {
                 <img
                   src={bike.image}
                   alt={bike.name}
-                  className="h-24 w-28 rounded-lg object-cover"
+                  className="h-24 w-28 rounded-lg bg-[#EEEEEE] object-cover"
                 />
 
                 <div className="flex flex-1 flex-col justify-center">
-                  <p className="text-[10px] font-bold tracking-widest text-[#52704C]">
+                  <p className="text-[10px] font-bold tracking-widest text-[#777777]">
                     {bike.category}
                   </p>
 
-                  <h3 className="mt-1 font-['Space_Grotesk'] text-lg font-bold text-[#17251D]">
+                  <h3 className="mt-1 font-['Space_Grotesk'] text-lg font-bold text-[#111111]">
                     {bike.name}
                   </h3>
 
-                  <p className="mt-1 text-xs text-[#858D83]">
+                  <p className="mt-1 text-xs text-[#888888]">
                     {formatPrice(bike.price)} / hour
                   </p>
                 </div>
               </div>
 
-              <div className="space-y-4 border-t border-[#DDE1D8] py-5">
+              <div className="space-y-4 border-t border-[#EEEEEE] py-5">
 
                 {/* DATE */}
                 <div className="flex gap-3">
                   <CalendarDays
                     size={18}
-                    className="mt-0.5 text-[#52704C]"
+                    className="mt-0.5 text-[#555555]"
                   />
 
                   <div>
-                    <p className="text-xs text-[#858D83]">
+                    <p className="text-xs text-[#888888]">
                       Rental Date
                     </p>
 
-                    <p className="mt-1 text-sm font-semibold text-[#17251D]">
+                    <p className="mt-1 text-sm font-semibold text-[#222222]">
                       {formattedDate}
                     </p>
                   </div>
@@ -347,19 +348,19 @@ function Booking() {
                 <div className="flex gap-3">
                   <Clock3
                     size={18}
-                    className="mt-0.5 text-[#52704C]"
+                    className="mt-0.5 text-[#555555]"
                   />
 
                   <div>
-                    <p className="text-xs text-[#858D83]">
+                    <p className="text-xs text-[#888888]">
                       Rental Hours
                     </p>
 
-                    <p className="mt-1 text-sm font-semibold text-[#17251D]">
+                    <p className="mt-1 text-sm font-semibold text-[#222222]">
                       {startTime} – {endTime}
                     </p>
 
-                    <p className="mt-1 text-xs text-[#858D83]">
+                    <p className="mt-1 text-xs text-[#888888]">
                       {selectedSlots.length} hour
                       {selectedSlots.length > 1 ? 's' : ''} selected
                     </p>
@@ -369,61 +370,61 @@ function Booking() {
               </div>
 
               {/* PRICE DETAILS */}
-              <div className="border-t border-[#DDE1D8] pt-5">
-                <h3 className="mb-4 text-sm font-bold text-[#17251D]">
+              <div className="border-t border-[#EEEEEE] pt-5">
+                <h3 className="mb-4 text-sm font-bold text-[#111111]">
                   Payment Details
                 </h3>
 
                 <div className="space-y-3 text-sm">
                   <div className="flex justify-between gap-3">
-                    <span className="text-[#858D83]">
+                    <span className="text-[#888888]">
                       Rental Price
                     </span>
 
-                    <span className="font-semibold text-[#17251D]">
+                    <span className="font-semibold text-[#222222]">
                       {formatPrice(bike.price)} × {selectedSlots.length}
                     </span>
                   </div>
 
                   <div className="flex justify-between gap-3">
-                    <span className="text-[#858D83]">
+                    <span className="text-[#888888]">
                       Total Rental
                     </span>
 
-                    <span className="font-semibold text-[#17251D]">
+                    <span className="font-semibold text-[#222222]">
                       {formatPrice(totalPrice)}
                     </span>
                   </div>
                 </div>
 
-                <div className="mt-5 border-t border-dashed border-[#DDE1D8] pt-5">
+                <div className="mt-5 border-t border-dashed border-[#DDDDDD] pt-5">
                   <div className="flex justify-between gap-3">
-                    <span className="text-sm text-[#858D83]">
+                    <span className="text-sm text-[#888888]">
                       Down Payment ({dpPercentage}%)
                     </span>
 
-                    <span className="text-sm font-bold text-[#304D38]">
+                    <span className="text-sm font-bold text-[#111111]">
                       {formatPrice(dpAmount)}
                     </span>
                   </div>
 
                   <div className="mt-3 flex justify-between gap-3">
-                    <span className="text-sm text-[#858D83]">
+                    <span className="text-sm text-[#888888]">
                       Remaining Payment
                     </span>
 
-                    <span className="text-sm font-semibold text-[#17251D]">
+                    <span className="text-sm font-semibold text-[#222222]">
                       {formatPrice(remainingPayment)}
                     </span>
                   </div>
                 </div>
 
-                <div className="mt-5 rounded-lg bg-[#17251D] p-4 text-white">
+                <div className="mt-5 rounded-lg bg-[#111111] p-4 text-white">
                   <p className="text-xs text-white/60">
                     Pay Now (DP {dpPercentage}%)
                   </p>
 
-                  <p className="mt-1 font-['Space_Grotesk'] text-2xl font-bold text-[#C6F36B]">
+                  <p className="mt-1 font-['Space_Grotesk'] text-2xl font-bold text-white">
                     {formatPrice(dpAmount)}
                   </p>
                 </div>
@@ -431,13 +432,13 @@ function Booking() {
               </div>
 
               {/* NOTICE */}
-              <div className="mt-5 flex gap-3 rounded-lg bg-[#E8EEE5] p-3">
+              <div className="mt-5 flex gap-3 rounded-lg bg-[#F0F0F0] p-3">
                 <ShieldCheck
                   size={19}
-                  className="shrink-0 text-[#52704C]"
+                  className="shrink-0 text-[#444444]"
                 />
 
-                <p className="text-xs leading-5 text-[#52704C]">
+                <p className="text-xs leading-5 text-[#666666]">
                   Review your booking details before proceeding to payment.
                 </p>
               </div>

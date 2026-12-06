@@ -1,29 +1,32 @@
 
 import {
-  Bike,
   Globe,
   ArrowUpRight,
   MapPin,
   Clock,
+  Phone,
+  MessageCircle,
 } from 'lucide-react'
 
+import logo from '../../assets/logo hitam.png'
+
 function Footer() {
+  const phoneNumber = '6289563606037'
+
   return (
-    <footer className="bg-[#101A14] px-6 pb-8 pt-20 text-white lg:px-10">
+    <footer className="bg-[#111111] px-6 pb-8 pt-20 text-white lg:px-10">
       <div className="mx-auto max-w-7xl">
 
         <div className="grid gap-12 border-b border-white/10 pb-14 md:grid-cols-2 lg:grid-cols-4">
 
           {/* Brand */}
           <div className="lg:col-span-2">
-            <a href="#home" className="inline-flex items-center gap-3">
-              <div className="flex h-11 w-11 items-center justify-center rounded-full bg-[#C6F36B] text-[#17251D]">
-                <Bike size={24} />
-              </div>
-
-              <span className="font-['Space_Grotesk'] text-3xl font-bold">
-                DEROJAH<span className="text-[#C6F36B]">.</span>
-              </span>
+            <a href="#home" className="inline-flex items-center">
+              <img
+                src={logo}
+                alt="DEROJAH"
+                className="h-12 w-64 object-contain object-left"
+              />
             </a>
 
             <p className="mt-6 max-w-sm text-sm leading-7 text-white/50">
@@ -33,7 +36,7 @@ function Footer() {
 
             <a
               href="#bikes"
-              className="mt-7 inline-flex items-center gap-2 text-sm font-bold text-[#C6F36B] transition hover:text-white"
+              className="mt-7 inline-flex items-center gap-2 text-sm font-bold text-white transition hover:text-white/60"
             >
               FIND YOUR RIDE
               <ArrowUpRight size={17} />
@@ -42,50 +45,112 @@ function Footer() {
 
           {/* Quick Links */}
           <div>
-            <h3 className="mb-6 text-xs font-bold tracking-[0.25em] text-[#C6F36B]">
+            <h3 className="mb-6 text-xs font-bold tracking-[0.25em] text-white">
               QUICK LINKS
             </h3>
 
             <div className="flex flex-col gap-4">
-              <a href="#home" className="text-sm text-white/60 transition hover:text-[#C6F36B]">Home</a>
-              <a href="#bikes" className="text-sm text-white/60 transition hover:text-[#C6F36B]">Our Bikes</a>
-              <a href="#how-it-works" className="text-sm text-white/60 transition hover:text-[#C6F36B]">How It Works</a>
-              <a href="#about" className="text-sm text-white/60 transition hover:text-[#C6F36B]">About Us</a>
+              <a href="#home" className="text-sm text-white/60 transition hover:text-white">
+                Home
+              </a>
+
+              <a href="#bikes" className="text-sm text-white/60 transition hover:text-white">
+                Our Bikes
+              </a>
+
+              <a href="#how-it-works" className="text-sm text-white/60 transition hover:text-white">
+                How It Works
+              </a>
+
+              <a href="#about" className="text-sm text-white/60 transition hover:text-white">
+                About Us
+              </a>
             </div>
           </div>
 
           {/* Contact */}
           <div>
-            <h3 className="mb-6 text-xs font-bold tracking-[0.25em] text-[#C6F36B]">
+            <h3 className="mb-6 text-xs font-bold tracking-[0.25em] text-white">
               GET IN TOUCH
             </h3>
 
             <div className="flex flex-col gap-5">
+
+              {/* Address */}
               <div className="flex items-start gap-3">
-                <MapPin size={18} className="mt-1 shrink-0 text-[#C6F36B]" />
+                <MapPin size={18} className="mt-1 shrink-0 text-white" />
+
                 <p className="text-sm leading-6 text-white/60">
-                  Derojah Rental Location
+                  Jl. Kuau No.2E,
                   <br />
-                  Location details coming soon
+                  Kp. Melayu, Sukajadi,
+                  <br />
+                  Pekanbaru, Riau 28122
                 </p>
               </div>
 
+              {/* Operating Hours */}
               <div className="flex items-start gap-3">
-                <Clock size={18} className="mt-1 shrink-0 text-[#C6F36B]" />
+                <Clock size={18} className="mt-1 shrink-0 text-white" />
+
                 <p className="text-sm leading-6 text-white/60">
                   Operating Hours
                   <br />
-                  Coming Soon
+                  Everyday, 06.00–22.00 WIB
                 </p>
               </div>
 
+              {/* Phone */}
               <a
-                href="#about"
-                className="flex items-center gap-3 text-sm text-white/60 transition hover:text-[#C6F36B]"
+                href={`tel:+${phoneNumber}`}
+                className="flex items-center gap-3 text-sm text-white/60 transition hover:text-white"
               >
-                <Globe size={18} className="text-[#C6F36B]" />
-                Follow Derojah
+                <Phone size={18} className="shrink-0 text-white" />
+                0895-6360-6037
               </a>
+
+              {/* WhatsApp */}
+              <a
+                href={`https://wa.me/${phoneNumber}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="flex items-center gap-3 text-sm text-white/60 transition hover:text-white"
+              >
+                <MessageCircle size={18} className="shrink-0 text-white" />
+                WhatsApp Derojah
+                <ArrowUpRight size={14} />
+              </a>
+
+              
+{/* Instagram */}
+<a
+  href="https://www.instagram.com/derojah.co?jplx=c2szYm5wMzQwbTNi"
+  target="_blank"
+  rel="noopener noreferrer"
+  className="flex items-center gap-3 text-sm text-white/60 transition hover:text-white"
+>
+  <svg
+    xmlns="http://www.w3.org/2000/svg"
+    width="18"
+    height="18"
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="1.8"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    className="shrink-0 text-white"
+  >
+    <rect x="2" y="2" width="20" height="20" rx="5" />
+    <circle cx="12" cy="12" r="4" />
+    <circle cx="18" cy="6" r="1" fill="currentColor" stroke="none" />
+  </svg>
+
+  @derojah.co
+  <ArrowUpRight size={14} />
+</a>
+
+
             </div>
           </div>
 
@@ -98,7 +163,7 @@ function Footer() {
           </p>
 
           <p className="text-xs font-bold tracking-[0.2em] text-white/50">
-            RIDE. EXPLORE. REPEAT.
+            RENT. RIDE. REPAIR.
           </p>
         </div>
 

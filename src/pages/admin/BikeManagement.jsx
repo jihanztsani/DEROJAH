@@ -58,10 +58,10 @@ const initialBikes = [
 ]
 
 const statusStyles = {
-  Available: 'bg-[#EEF5E8] text-[#54834A]',
-  Rented: 'bg-[#FCEBE8] text-[#C65D4B]',
-  Maintenance: 'bg-[#FFF4DD] text-[#A8751C]',
-  Unavailable: 'bg-[#ECEEF0] text-[#68717C]',
+  Available: 'bg-[#EAEAEA] text-[#222222] border-[#D8D8D8]',
+  Rented: 'bg-[#DCDCDC] text-[#333333] border-[#CCCCCC]',
+  Maintenance: 'bg-[#F5F5F5] text-[#666666] border-[#E0E0E0]',
+  Unavailable: 'bg-white text-[#888888] border-[#E5E5E5]',
 }
 
 const emptyForm = {
@@ -125,6 +125,7 @@ function BikeManagement() {
 
     if (!file.type.startsWith('image/')) {
       alert('Please select a valid image file.')
+      event.target.value = ''
       return
     }
 
@@ -200,15 +201,15 @@ function BikeManagement() {
       {/* Page Heading */}
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
         <div>
-          <p className="text-sm font-medium tracking-wide text-[#71806E]">
+          <p className="text-xs font-semibold tracking-[0.2em] text-[#777777]">
             INVENTORY
           </p>
 
-          <h1 className="mt-2 font-['Space_Grotesk'] text-3xl font-bold text-[#17251D]">
+          <h1 className="mt-2 font-['Space_Grotesk'] text-3xl font-bold tracking-tight text-[#111111]">
             Bike Management
           </h1>
 
-          <p className="mt-2 text-sm text-[#899087]">
+          <p className="mt-2 text-sm text-[#777777]">
             Manage your bicycle collection and availability.
           </p>
         </div>
@@ -216,7 +217,7 @@ function BikeManagement() {
         <button
           type="button"
           onClick={openAddModal}
-          className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#17251D] px-5 py-3 text-sm font-semibold text-white transition hover:bg-[#304D38]"
+          className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#111111] px-5 py-3 text-sm font-semibold text-white transition hover:bg-[#333333]"
         >
           <Plus size={18} />
           Add New Bike
@@ -233,10 +234,13 @@ function BikeManagement() {
         ].map((item) => (
           <div
             key={item.label}
-            className="rounded-2xl border border-[#E4E6DF] bg-white p-4"
+            className="rounded-2xl border border-[#E5E5E5] bg-white p-5"
           >
-            <p className="text-xs text-[#899087]">{item.label}</p>
-            <p className="mt-2 font-['Space_Grotesk'] text-2xl font-bold text-[#17251D]">
+            <p className="text-xs font-medium text-[#888888]">
+              {item.label}
+            </p>
+
+            <p className="mt-2 font-['Space_Grotesk'] text-2xl font-bold text-[#111111]">
               {item.value}
             </p>
           </div>
@@ -248,7 +252,7 @@ function BikeManagement() {
         <div className="relative w-full sm:max-w-sm">
           <Search
             size={18}
-            className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#899087]"
+            className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#999999]"
           />
 
           <input
@@ -256,7 +260,7 @@ function BikeManagement() {
             value={search}
             onChange={(event) => setSearch(event.target.value)}
             placeholder="Search bicycle..."
-            className="w-full rounded-xl border border-[#E0E3DA] bg-white py-3 pl-11 pr-4 text-sm outline-none transition focus:border-[#304D38]"
+            className="w-full rounded-xl border border-[#E5E5E5] bg-white py-3 pl-11 pr-4 text-sm text-[#111111] outline-none transition placeholder:text-[#AAAAAA] focus:border-[#111111]"
           />
         </div>
 
@@ -264,7 +268,7 @@ function BikeManagement() {
           <select
             value={filter}
             onChange={(event) => setFilter(event.target.value)}
-            className="w-full appearance-none rounded-xl border border-[#E0E3DA] bg-white px-4 py-3 text-sm text-[#252925] outline-none focus:border-[#304D38]"
+            className="w-full appearance-none rounded-xl border border-[#E5E5E5] bg-white px-4 py-3 text-sm text-[#333333] outline-none transition focus:border-[#111111]"
           >
             <option value="All">All Status</option>
             <option value="Available">Available</option>
@@ -275,7 +279,7 @@ function BikeManagement() {
 
           <ChevronDown
             size={17}
-            className="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 text-[#899087]"
+            className="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 text-[#888888]"
           />
         </div>
       </div>
@@ -285,9 +289,9 @@ function BikeManagement() {
         {filteredBikes.map((bike) => (
           <div
             key={bike.id}
-            className="group overflow-hidden rounded-2xl border border-[#E4E6DF] bg-white transition hover:-translate-y-1 hover:shadow-lg"
+            className="group overflow-hidden rounded-2xl border border-[#E5E5E5] bg-white transition duration-300 hover:-translate-y-1 hover:shadow-lg hover:shadow-black/5"
           >
-            <div className="relative h-52 overflow-hidden bg-[#E8EAE3]">
+            <div className="relative h-52 overflow-hidden bg-[#F0F0F0]">
               {bike.image ? (
                 <img
                   src={bike.image}
@@ -296,12 +300,12 @@ function BikeManagement() {
                 />
               ) : (
                 <div className="flex h-full items-center justify-center">
-                  <Bike size={48} className="text-[#899087]" />
+                  <Bike size={48} className="text-[#AAAAAA]" />
                 </div>
               )}
 
               <span
-                className={`absolute left-4 top-4 rounded-full px-3 py-1.5 text-[11px] font-semibold ${statusStyles[bike.status]}`}
+                className={`absolute left-4 top-4 rounded-full border px-3 py-1.5 text-[11px] font-semibold ${statusStyles[bike.status]}`}
               >
                 {bike.status}
               </span>
@@ -309,21 +313,21 @@ function BikeManagement() {
 
             <div className="p-5">
               <div className="flex items-center justify-between gap-3">
-                <h3 className="font-['Space_Grotesk'] text-base font-bold text-[#17251D]">
+                <h3 className="font-['Space_Grotesk'] text-base font-bold text-[#111111]">
                   {bike.name}
                 </h3>
 
                 <Bike
                   size={19}
-                  className="shrink-0 text-[#899087]"
+                  className="shrink-0 text-[#999999]"
                 />
               </div>
 
-              <div className="mt-5 flex gap-2 border-t border-[#ECEEE8] pt-4">
+              <div className="mt-5 flex gap-2 border-t border-[#EEEEEE] pt-4">
                 <button
                   type="button"
                   onClick={() => openEditModal(bike)}
-                  className="flex flex-1 items-center justify-center gap-2 rounded-lg border border-[#E0E3DA] py-2.5 text-xs font-semibold text-[#304D38] transition hover:bg-[#EEF2E9]"
+                  className="flex flex-1 items-center justify-center gap-2 rounded-lg border border-[#E5E5E5] py-2.5 text-xs font-semibold text-[#333333] transition hover:border-[#111111] hover:bg-[#F5F5F5]"
                 >
                   <Pencil size={15} />
                   Edit
@@ -332,7 +336,7 @@ function BikeManagement() {
                 <button
                   type="button"
                   onClick={() => setDeleteTarget(bike)}
-                  className="flex items-center justify-center gap-2 rounded-lg border border-[#F0DCD8] px-4 py-2.5 text-xs font-semibold text-[#C65D4B] transition hover:bg-[#FCEBE8]"
+                  className="flex items-center justify-center gap-2 rounded-lg border border-[#E5E5E5] px-4 py-2.5 text-xs font-semibold text-[#666666] transition hover:border-[#111111] hover:bg-[#111111] hover:text-white"
                 >
                   <Trash2 size={15} />
                   Delete
@@ -345,14 +349,14 @@ function BikeManagement() {
 
       {/* Empty State */}
       {filteredBikes.length === 0 && (
-        <div className="rounded-2xl border border-dashed border-[#DDE0D8] bg-white py-16 text-center">
-          <Bike size={38} className="mx-auto text-[#A4ACA1]" />
+        <div className="rounded-2xl border border-dashed border-[#D5D5D5] bg-white py-16 text-center">
+          <Bike size={38} className="mx-auto text-[#AAAAAA]" />
 
-          <h3 className="mt-4 font-semibold text-[#17251D]">
+          <h3 className="mt-4 font-semibold text-[#222222]">
             No bikes found
           </h3>
 
-          <p className="mt-2 text-sm text-[#899087]">
+          <p className="mt-2 text-sm text-[#888888]">
             Try another search or add a new bicycle.
           </p>
         </div>
@@ -361,19 +365,19 @@ function BikeManagement() {
       {/* Add / Edit Modal */}
       {modalOpen && (
         <div
-          className="fixed inset-0 z-[60] flex items-center justify-center overflow-y-auto bg-[#101B14]/55 p-4 backdrop-blur-sm"
+          className="fixed inset-0 z-[60] flex items-center justify-center overflow-y-auto bg-black/60 p-4 backdrop-blur-sm"
           onMouseDown={(event) => {
             if (event.target === event.currentTarget) closeModal()
           }}
         >
           <div className="my-auto w-full max-w-lg rounded-2xl bg-white shadow-2xl">
-            <div className="flex items-center justify-between border-b border-[#ECEEE8] px-6 py-5">
+            <div className="flex items-center justify-between border-b border-[#EEEEEE] px-6 py-5">
               <div>
-                <h2 className="font-['Space_Grotesk'] text-xl font-bold text-[#17251D]">
+                <h2 className="font-['Space_Grotesk'] text-xl font-bold text-[#111111]">
                   {editingBike ? 'Edit Bike' : 'Add New Bike'}
                 </h2>
 
-                <p className="mt-1 text-xs text-[#899087]">
+                <p className="mt-1 text-xs text-[#888888]">
                   Enter your bicycle information below.
                 </p>
               </div>
@@ -381,7 +385,7 @@ function BikeManagement() {
               <button
                 type="button"
                 onClick={closeModal}
-                className="rounded-lg p-2 text-[#899087] hover:bg-[#F3F5EF]"
+                className="rounded-lg p-2 text-[#888888] transition hover:bg-[#F0F0F0] hover:text-[#111111]"
               >
                 <X size={20} />
               </button>
@@ -391,7 +395,7 @@ function BikeManagement() {
 
               {/* Image Upload */}
               <div>
-                <label className="mb-2 block text-sm font-semibold text-[#252925]">
+                <label className="mb-2 block text-sm font-semibold text-[#222222]">
                   Bike Image
                 </label>
 
@@ -406,7 +410,7 @@ function BikeManagement() {
                 <button
                   type="button"
                   onClick={() => fileInputRef.current?.click()}
-                  className="flex w-full flex-col items-center justify-center overflow-hidden rounded-xl border border-dashed border-[#C9D0C4] bg-[#F8F9F5] transition hover:border-[#304D38]"
+                  className="flex w-full flex-col items-center justify-center overflow-hidden rounded-xl border border-dashed border-[#CCCCCC] bg-[#F8F8F8] transition hover:border-[#111111]"
                 >
                   {imagePreview ? (
                     <div className="relative h-48 w-full">
@@ -416,22 +420,22 @@ function BikeManagement() {
                         className="h-full w-full object-cover"
                       />
 
-                      <span className="absolute bottom-3 right-3 flex items-center gap-2 rounded-lg bg-white px-3 py-2 text-xs font-semibold text-[#304D38] shadow">
+                      <span className="absolute bottom-3 right-3 flex items-center gap-2 rounded-lg bg-white px-3 py-2 text-xs font-semibold text-[#222222] shadow">
                         <Upload size={14} />
                         Change Image
                       </span>
                     </div>
                   ) : (
                     <div className="flex flex-col items-center py-10">
-                      <div className="flex h-12 w-12 items-center justify-center rounded-full bg-[#EEF2E9] text-[#304D38]">
+                      <div className="flex h-12 w-12 items-center justify-center rounded-full bg-[#EAEAEA] text-[#222222]">
                         <ImagePlus size={23} />
                       </div>
 
-                      <p className="mt-3 text-sm font-semibold text-[#304D38]">
+                      <p className="mt-3 text-sm font-semibold text-[#222222]">
                         Upload bike image
                       </p>
 
-                      <p className="mt-1 text-xs text-[#899087]">
+                      <p className="mt-1 text-xs text-[#888888]">
                         PNG, JPG or WEBP (max. 5 MB)
                       </p>
                     </div>
@@ -441,7 +445,7 @@ function BikeManagement() {
 
               {/* Bike Name */}
               <div>
-                <label className="mb-2 block text-sm font-semibold text-[#252925]">
+                <label className="mb-2 block text-sm font-semibold text-[#222222]">
                   Bike Name
                 </label>
 
@@ -456,13 +460,13 @@ function BikeManagement() {
                     }))
                   }
                   placeholder="e.g. Mountain Bike Alpha"
-                  className="w-full rounded-xl border border-[#E0E3DA] px-4 py-3 text-sm outline-none focus:border-[#304D38]"
+                  className="w-full rounded-xl border border-[#E5E5E5] px-4 py-3 text-sm text-[#111111] outline-none transition placeholder:text-[#AAAAAA] focus:border-[#111111]"
                 />
               </div>
 
               {/* Status */}
               <div>
-                <label className="mb-2 block text-sm font-semibold text-[#252925]">
+                <label className="mb-2 block text-sm font-semibold text-[#222222]">
                   Status
                 </label>
 
@@ -474,7 +478,7 @@ function BikeManagement() {
                       status: event.target.value,
                     }))
                   }
-                  className="w-full rounded-xl border border-[#E0E3DA] bg-white px-4 py-3 text-sm outline-none focus:border-[#304D38]"
+                  className="w-full rounded-xl border border-[#E5E5E5] bg-white px-4 py-3 text-sm text-[#222222] outline-none transition focus:border-[#111111]"
                 >
                   <option value="Available">Available</option>
                   <option value="Rented">Rented</option>
@@ -484,18 +488,18 @@ function BikeManagement() {
               </div>
 
               {/* Actions */}
-              <div className="flex gap-3 border-t border-[#ECEEE8] pt-5">
+              <div className="flex gap-3 border-t border-[#EEEEEE] pt-5">
                 <button
                   type="button"
                   onClick={closeModal}
-                  className="flex-1 rounded-xl border border-[#E0E3DA] px-4 py-3 text-sm font-semibold text-[#596158] transition hover:bg-[#F3F5EF]"
+                  className="flex-1 rounded-xl border border-[#E5E5E5] px-4 py-3 text-sm font-semibold text-[#555555] transition hover:bg-[#F5F5F5]"
                 >
                   Cancel
                 </button>
 
                 <button
                   type="submit"
-                  className="flex-1 rounded-xl bg-[#17251D] px-4 py-3 text-sm font-semibold text-white transition hover:bg-[#304D38]"
+                  className="flex-1 rounded-xl bg-[#111111] px-4 py-3 text-sm font-semibold text-white transition hover:bg-[#333333]"
                 >
                   {editingBike ? 'Save Changes' : 'Add Bike'}
                 </button>
@@ -507,19 +511,19 @@ function BikeManagement() {
 
       {/* Delete Confirmation */}
       {deleteTarget && (
-        <div className="fixed inset-0 z-[70] flex items-center justify-center bg-[#101B14]/55 p-4 backdrop-blur-sm">
+        <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm">
           <div className="w-full max-w-sm rounded-2xl bg-white p-6 shadow-2xl">
-            <div className="flex h-12 w-12 items-center justify-center rounded-full bg-[#FCEBE8] text-[#C65D4B]">
+            <div className="flex h-12 w-12 items-center justify-center rounded-full bg-[#EEEEEE] text-[#222222]">
               <Trash2 size={22} />
             </div>
 
-            <h2 className="mt-4 font-['Space_Grotesk'] text-xl font-bold text-[#17251D]">
+            <h2 className="mt-4 font-['Space_Grotesk'] text-xl font-bold text-[#111111]">
               Delete Bike?
             </h2>
 
-            <p className="mt-2 text-sm leading-6 text-[#899087]">
+            <p className="mt-2 text-sm leading-6 text-[#777777]">
               Are you sure you want to delete{' '}
-              <span className="font-semibold text-[#252925]">
+              <span className="font-semibold text-[#222222]">
                 {deleteTarget.name}
               </span>
               ? This action cannot be undone.
@@ -529,7 +533,7 @@ function BikeManagement() {
               <button
                 type="button"
                 onClick={() => setDeleteTarget(null)}
-                className="flex-1 rounded-xl border border-[#E0E3DA] px-4 py-3 text-sm font-semibold text-[#596158]"
+                className="flex-1 rounded-xl border border-[#E5E5E5] px-4 py-3 text-sm font-semibold text-[#555555] transition hover:bg-[#F5F5F5]"
               >
                 Cancel
               </button>
@@ -537,7 +541,7 @@ function BikeManagement() {
               <button
                 type="button"
                 onClick={handleDelete}
-                className="flex-1 rounded-xl bg-[#C65D4B] px-4 py-3 text-sm font-semibold text-white hover:bg-[#AD4939]"
+                className="flex-1 rounded-xl bg-[#111111] px-4 py-3 text-sm font-semibold text-white transition hover:bg-[#333333]"
               >
                 Delete
               </button>

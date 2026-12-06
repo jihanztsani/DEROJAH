@@ -16,7 +16,6 @@ const openingHour = 7
 const closingHour = 24
 
 // Simulasi jadwal yang sudah dipesan.
-// Setiap slot mewakili satu jam penyewaan.
 const bookedSlotsByDay = {
   0: ['09:00', '14:00', '18:00'],
   1: ['08:00', '10:00', '14:00', '19:00'],
@@ -27,11 +26,11 @@ const bookedSlotsByDay = {
   6: ['07:00', '11:00', '15:00', '19:00'],
 }
 
-// Membuat format jam, termasuk 00.00 untuk tengah malam
+// Format jam, termasuk 00.00 untuk tengah malam
 const formatTime = (hour) =>
   `${String(hour % 24).padStart(2, '0')}:00`
 
-// Mengubah tanggal menjadi format YYYY-MM-DD lokal
+// Format tanggal YYYY-MM-DD lokal
 const formatDateKey = (date) => {
   const year = date.getFullYear()
   const month = String(date.getMonth() + 1).padStart(2, '0')
@@ -60,20 +59,17 @@ function BikeDetail() {
   const [selectedDate, setSelectedDate] = useState(0)
   const [selectedSlots, setSelectedSlots] = useState([])
 
-  // Membuat slot dari 07.00 sampai 23.00
+  // Slot penyewaan dari pukul 07.00 sampai 23.00
   const slots = Array.from(
     { length: closingHour - openingHour },
     (_, index) => formatTime(openingHour + index),
   )
 
-  // Mengambil jadwal yang sudah dipesan pada tanggal terpilih
   const bookedSlots = bookedSlotsByDay[selectedDate] || []
 
-  // Memeriksa apakah suatu slot tersedia
   const isSlotAvailable = (time) =>
     !bookedSlots.includes(time)
 
-  // Memeriksa apakah tanggal masih memiliki slot kosong
   const isDateAvailable = (index) => {
     const booked = bookedSlotsByDay[index] || []
 
@@ -88,8 +84,7 @@ function BikeDetail() {
     setSelectedSlots([])
   }
 
-  // Memilih slot jam.
-  // Customer hanya dapat memilih jam yang berurutan.
+  // Memilih slot jam secara berurutan
   const handleSlotClick = (slot) => {
     if (!isSlotAvailable(slot)) return
 
@@ -107,8 +102,7 @@ function BikeDetail() {
     const firstIndex = selectedIndexes[0]
     const lastIndex = selectedIndexes[selectedIndexes.length - 1]
 
-    // Jika slot sudah dipilih, customer bisa menghapus
-    // pilihan dari bagian awal atau akhir.
+    // Menghapus pilihan dari bagian awal atau akhir
     if (selectedSlots.includes(slot)) {
       if (selectedIndexes.length === 1) {
         setSelectedSlots([])
@@ -125,7 +119,7 @@ function BikeDetail() {
       return
     }
 
-    // Menambahkan slot di sebelah pilihan sebelumnya
+    // Menambahkan slot yang bersebelahan
     if (
       clickedIndex === firstIndex - 1 ||
       clickedIndex === lastIndex + 1
@@ -139,7 +133,6 @@ function BikeDetail() {
         (index) => slots[index],
       )
 
-      // Tidak boleh memilih slot yang sudah dipesan
       const hasBookedSlot = nextSlots.some(
         (item) => !isSlotAvailable(item),
       )
@@ -151,15 +144,13 @@ function BikeDetail() {
       return
     }
 
-    // Jika memilih jam lain yang tidak berurutan,
-    // pilihan sebelumnya diganti dengan jam baru.
+    // Pilihan jam tidak berurutan akan mengganti pilihan sebelumnya
     setSelectedSlots([slot])
   }
 
-  // Menghitung harga berdasarkan jumlah slot
+  // Menghitung total harga berdasarkan jumlah jam
   const totalPrice = selectedSlots.length * (bike?.price || 0)
 
-  // Membuat informasi waktu yang dipilih
   const sortedSelectedSlots = [...selectedSlots].sort(
     (a, b) => slots.indexOf(a) - slots.indexOf(b),
   )
@@ -173,7 +164,7 @@ function BikeDetail() {
     ? formatTime(Number(lastSelected.slice(0, 2)) + 1)
     : null
 
-  // Melanjutkan ke halaman konfirmasi
+  // Melanjutkan ke halaman konfirmasi booking
   const handleConfirmBooking = () => {
     if (selectedSlots.length === 0) return
 
@@ -192,20 +183,22 @@ function BikeDetail() {
   // Jika sepeda tidak ditemukan
   if (!bike) {
     return (
-      <main className="flex min-h-screen flex-col items-center justify-center bg-[#F3F2EA] px-6 text-center">
-        <Bike size={48} className="text-[#52704C]" />
+      <main className="flex min-h-screen flex-col items-center justify-center bg-[#F5F5F5] px-6 text-center">
+        <div className="flex h-16 w-16 items-center justify-center rounded-full bg-[#E5E5E5] text-[#333333]">
+          <Bike size={30} />
+        </div>
 
-        <h1 className="mt-5 font-['Space_Grotesk'] text-3xl font-bold text-[#17251D]">
+        <h1 className="mt-5 font-['Space_Grotesk'] text-3xl font-bold text-[#111111]">
           Bike Not Found
         </h1>
 
-        <p className="mt-3 text-sm text-[#777F75]">
+        <p className="mt-3 text-sm text-[#777777]">
           The bicycle you are looking for is unavailable.
         </p>
 
         <Link
           to="/bikes"
-          className="mt-6 rounded-full bg-[#17251D] px-6 py-3 text-sm font-bold text-white"
+          className="mt-6 rounded-full bg-[#111111] px-6 py-3 text-sm font-bold text-white transition hover:bg-[#333333]"
         >
           Back to Bikes
         </Link>
@@ -214,25 +207,25 @@ function BikeDetail() {
   }
 
   return (
-    <main className="min-h-screen bg-[#F3F2EA]">
+    <main className="min-h-screen bg-[#F5F5F5]">
 
       {/* HEADER */}
-      <header className="bg-[#17251D] px-6 py-5 text-white lg:px-10">
+      <header className="bg-[#111111] px-6 py-5 text-white lg:px-10">
         <div className="mx-auto flex max-w-7xl items-center justify-between">
 
           <Link to="/" className="flex items-center gap-3">
-            <span className="flex h-10 w-10 items-center justify-center rounded-full bg-[#C6F36B] text-[#17251D]">
+            <span className="flex h-10 w-10 items-center justify-center rounded-full bg-white text-[#111111]">
               <Bike size={22} />
             </span>
 
             <span className="font-['Space_Grotesk'] text-2xl font-bold">
-              DEROJAH<span className="text-[#C6F36B]">.</span>
+              DEROJAH<span className="text-[#999999]">.</span>
             </span>
           </Link>
 
           <Link
             to="/bikes"
-            className="flex items-center gap-2 text-sm text-white/70 transition hover:text-[#C6F36B]"
+            className="flex items-center gap-2 text-sm text-white/70 transition hover:text-white"
           >
             <ArrowLeft size={17} />
             Back to Bikes
@@ -250,42 +243,42 @@ function BikeDetail() {
           {/* LEFT: BIKE INFORMATION */}
           <section>
 
-            <div className="relative aspect-[4/3] overflow-hidden rounded-xl bg-[#E4E7DF]">
+            <div className="relative aspect-[4/3] overflow-hidden rounded-xl border border-[#E5E5E5] bg-[#EAEAEA]">
               <img
                 src={bike.image}
                 alt={bike.name}
                 className="h-full w-full object-cover"
               />
 
-              <span className="absolute bottom-4 left-4 rounded-full bg-[#C6F36B] px-4 py-2 text-[10px] font-bold tracking-widest text-[#17251D]">
+              <span className="absolute bottom-4 left-4 rounded-full bg-[#111111] px-4 py-2 text-[10px] font-bold tracking-widest text-white">
                 {bike.tag}
               </span>
             </div>
 
             <div className="mt-6">
 
-              <p className="text-xs font-bold tracking-[0.2em] text-[#52704C]">
+              <p className="text-xs font-bold tracking-[0.2em] text-[#777777]">
                 {bike.category}
               </p>
 
-              <h1 className="mt-2 font-['Space_Grotesk'] text-3xl font-bold text-[#17251D] sm:text-4xl">
+              <h1 className="mt-2 font-['Space_Grotesk'] text-3xl font-bold tracking-tight text-[#111111] sm:text-4xl">
                 {bike.name}
-                <span className="text-[#8A9488]">.</span>
+                <span className="text-[#999999]">.</span>
               </h1>
 
-              <p className="mt-3 max-w-md text-sm leading-7 text-[#777F75]">
+              <p className="mt-3 max-w-md text-sm leading-7 text-[#777777]">
                 {bike.description}
               </p>
 
-              <div className="mt-5 border-t border-[#DDE1D8] pt-5">
-                <p className="text-xs text-[#858D83]">
+              <div className="mt-5 border-t border-[#DDDDDD] pt-5">
+                <p className="text-xs text-[#888888]">
                   Rental Price
                 </p>
 
-                <p className="mt-1 font-['Space_Grotesk'] text-2xl font-bold text-[#17251D]">
+                <p className="mt-1 font-['Space_Grotesk'] text-2xl font-bold text-[#111111]">
                   Rp{bike.price.toLocaleString('id-ID')}
 
-                  <span className="ml-2 text-xs font-normal text-[#858D83]">
+                  <span className="ml-2 text-xs font-normal text-[#888888]">
                     / hour
                   </span>
                 </p>
@@ -298,15 +291,15 @@ function BikeDetail() {
           <section>
 
             <div>
-              <p className="text-xs font-bold tracking-[0.2em] text-[#52704C]">
+              <p className="text-xs font-bold tracking-[0.2em] text-[#777777]">
                 RESERVATION
               </p>
 
-              <h2 className="mt-2 font-['Space_Grotesk'] text-2xl font-bold text-[#17251D]">
+              <h2 className="mt-2 font-['Space_Grotesk'] text-2xl font-bold text-[#111111]">
                 Select Date & Time
               </h2>
 
-              <p className="mt-2 text-sm text-[#858D83]">
+              <p className="mt-2 text-sm text-[#888888]">
                 Select your preferred date and available hours.
               </p>
             </div>
@@ -317,10 +310,10 @@ function BikeDetail() {
               <div className="mb-3 flex items-center gap-2">
                 <CalendarDays
                   size={17}
-                  className="text-[#52704C]"
+                  className="text-[#444444]"
                 />
 
-                <h3 className="text-sm font-bold text-[#17251D]">
+                <h3 className="text-sm font-bold text-[#111111]">
                   Select Date
                 </h3>
               </div>
@@ -338,17 +331,15 @@ function BikeDetail() {
                       onClick={() => handleDateChange(index)}
                       className={`rounded-lg border px-1 py-3 text-center transition ${
                         !available
-                          ? 'cursor-not-allowed border-[#F0D8D5] bg-[#FAEEEC] text-[#B94D45] opacity-70'
+                          ? 'cursor-not-allowed border-[#E5E5E5] bg-[#EEEEEE] text-[#AAAAAA] opacity-70'
                           : selected
-                            ? 'border-[#304D38] bg-[#304D38] text-white'
-                            : 'border-[#E1E5DC] text-[#17251D] hover:border-[#52704C]'
+                            ? 'border-[#111111] bg-[#111111] text-white'
+                            : 'border-[#DDDDDD] bg-white text-[#222222] hover:border-[#111111]'
                       }`}
                     >
                       <p
                         className={`text-[10px] ${
-                          selected
-                            ? 'text-white/70'
-                            : 'text-[#858D83]'
+                          selected ? 'text-white/60' : 'text-[#888888]'
                         }`}
                       >
                         {date.toLocaleDateString('en-US', {
@@ -362,9 +353,7 @@ function BikeDetail() {
 
                       <p
                         className={`text-[10px] ${
-                          selected
-                            ? 'text-white/70'
-                            : 'text-[#858D83]'
+                          selected ? 'text-white/60' : 'text-[#888888]'
                         }`}
                       >
                         {date.toLocaleDateString('en-US', {
@@ -375,10 +364,10 @@ function BikeDetail() {
                       <span
                         className={`mt-2 block text-[9px] ${
                           !available
-                            ? 'text-[#B94D45]'
+                            ? 'text-[#999999]'
                             : selected
-                              ? 'text-[#C6F36B]'
-                              : 'text-[#52704C]'
+                              ? 'text-white'
+                              : 'text-[#666666]'
                         }`}
                       >
                         {available ? 'Available' : 'Full'}
@@ -398,34 +387,34 @@ function BikeDetail() {
                 <div className="flex items-center gap-2">
                   <Clock3
                     size={17}
-                    className="text-[#52704C]"
+                    className="text-[#444444]"
                   />
 
-                  <h3 className="text-sm font-bold text-[#17251D]">
+                  <h3 className="text-sm font-bold text-[#111111]">
                     Available Hours
                   </h3>
                 </div>
 
                 <div className="flex flex-wrap gap-3 text-[10px]">
-                  <span className="flex items-center gap-1 text-[#52704C]">
-                    <span className="h-2 w-2 rounded-full bg-[#5A9B65]" />
+                  <span className="flex items-center gap-1 text-[#666666]">
+                    <span className="h-2 w-2 rounded-full bg-[#BBBBBB]" />
                     Available
                   </span>
 
-                  <span className="flex items-center gap-1 text-[#B94D45]">
-                    <span className="h-2 w-2 rounded-full bg-[#D85A50]" />
+                  <span className="flex items-center gap-1 text-[#888888]">
+                    <span className="h-2 w-2 rounded-full bg-[#E0E0E0] ring-1 ring-[#CCCCCC]" />
                     Booked
                   </span>
 
-                  <span className="flex items-center gap-1 text-[#304D38]">
-                    <span className="h-2 w-2 rounded-full bg-[#304D38]" />
+                  <span className="flex items-center gap-1 text-[#111111]">
+                    <span className="h-2 w-2 rounded-full bg-[#111111]" />
                     Selected
                   </span>
                 </div>
 
               </div>
 
-              <p className="mt-2 text-xs text-[#858D83]">
+              <p className="mt-2 text-xs text-[#888888]">
                 {dates[selectedDate].toLocaleDateString('en-US', {
                   weekday: 'long',
                   day: 'numeric',
@@ -448,10 +437,10 @@ function BikeDetail() {
                       onClick={() => handleSlotClick(slot)}
                       className={`rounded-lg border px-2 py-3 text-center transition ${
                         !available
-                          ? 'cursor-not-allowed border-[#F0D8D5] bg-[#FAEEEC] text-[#B94D45]'
+                          ? 'cursor-not-allowed border-[#E5E5E5] bg-[#EEEEEE] text-[#AAAAAA]'
                           : selected
-                            ? 'border-[#304D38] bg-[#304D38] text-white'
-                            : 'border-[#E1E5DC] text-[#17251D] hover:border-[#52704C] hover:bg-[#E8EEE5]'
+                            ? 'border-[#111111] bg-[#111111] text-white'
+                            : 'border-[#DDDDDD] bg-white text-[#222222] hover:border-[#111111] hover:bg-[#F0F0F0]'
                       }`}
                     >
                       <p className="text-xs font-bold">
@@ -461,10 +450,10 @@ function BikeDetail() {
                       <p
                         className={`mt-1 text-[9px] ${
                           !available
-                            ? 'text-[#C65B51]'
+                            ? 'text-[#999999]'
                             : selected
-                              ? 'text-[#C6F36B]'
-                              : 'text-[#858D83]'
+                              ? 'text-white/70'
+                              : 'text-[#888888]'
                         }`}
                       >
                         {!available
@@ -478,11 +467,11 @@ function BikeDetail() {
                 })}
               </div>
 
-              <p className="mt-3 text-[11px] text-[#858D83]">
+              <p className="mt-3 text-[11px] text-[#888888]">
                 Operating hours: 07:00 – 00:00
               </p>
 
-              <p className="mt-1 text-[11px] text-[#858D83]">
+              <p className="mt-1 text-[11px] text-[#888888]">
                 Select consecutive available hours for your rental.
               </p>
 
@@ -492,23 +481,23 @@ function BikeDetail() {
         </div>
 
         {/* BOOKING SUMMARY */}
-        <section className="mt-10 border-y border-[#DDE1D8] py-6">
+        <section className="mt-10 border-y border-[#DDDDDD] py-6">
 
           <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
 
             <div>
-              <p className="text-xs font-bold tracking-widest text-[#52704C]">
+              <p className="text-xs font-bold tracking-widest text-[#777777]">
                 BOOKING SUMMARY
               </p>
 
               {selectedSlots.length > 0 ? (
                 <>
-                  <p className="mt-2 font-['Space_Grotesk'] text-xl font-bold text-[#17251D]">
+                  <p className="mt-2 font-['Space_Grotesk'] text-xl font-bold text-[#111111]">
                     {selectedSlots.length} Selected Hour
                     {selectedSlots.length > 1 ? 's' : ''}
                   </p>
 
-                  <p className="mt-1 text-sm text-[#858D83]">
+                  <p className="mt-1 text-sm text-[#888888]">
                     {dates[selectedDate].toLocaleDateString('en-US', {
                       day: 'numeric',
                       month: 'long',
@@ -519,18 +508,18 @@ function BikeDetail() {
                   </p>
                 </>
               ) : (
-                <p className="mt-2 text-sm text-[#858D83]">
+                <p className="mt-2 text-sm text-[#888888]">
                   Select your available hours to continue.
                 </p>
               )}
             </div>
 
             <div className="sm:text-right">
-              <p className="text-xs text-[#858D83]">
+              <p className="text-xs text-[#888888]">
                 Estimated Total
               </p>
 
-              <p className="mt-1 font-['Space_Grotesk'] text-2xl font-bold text-[#304D38]">
+              <p className="mt-1 font-['Space_Grotesk'] text-2xl font-bold text-[#111111]">
                 Rp{totalPrice.toLocaleString('id-ID')}
               </p>
             </div>
@@ -545,13 +534,13 @@ function BikeDetail() {
             type="button"
             disabled={selectedSlots.length === 0}
             onClick={handleConfirmBooking}
-            className="flex w-full items-center justify-center gap-3 rounded-full bg-[#17251D] px-8 py-4 text-sm font-bold text-white transition hover:bg-[#304D38] disabled:cursor-not-allowed disabled:opacity-40 sm:w-auto sm:min-w-[280px]"
+            className="flex w-full items-center justify-center gap-3 rounded-full bg-[#111111] px-8 py-4 text-sm font-bold text-white transition hover:bg-[#333333] disabled:cursor-not-allowed disabled:opacity-40 sm:w-auto sm:min-w-[280px]"
           >
             Confirm Booking
             <ArrowUpRight size={18} />
           </button>
 
-          <p className="mt-3 text-xs text-[#858D83]">
+          <p className="mt-3 text-xs text-[#888888]">
             Please review your selected schedule before continuing.
           </p>
 
