@@ -16,46 +16,47 @@ const initialBikes = [
   {
     id: 1,
     name: 'Mountain Bike Alpha',
-    image:
-      'https://images.unsplash.com/photo-1511994298241-608e28f14fde?auto=format&fit=crop&w=900&q=85',
+    image: 'https://images.unsplash.com/photo-1511994298241-608e28f14fde?auto=format&fit=crop&w=900&q=85',
     status: 'Available',
   },
   {
     id: 2,
     name: 'City Bike Classic',
-    image:
-      'https://images.unsplash.com/photo-1485965120184-e220f721d03e?auto=format&fit=crop&w=900&q=85',
+    image: 'https://images.unsplash.com/photo-1485965120184-e220f721d03e?auto=format&fit=crop&w=900&q=85',
     status: 'Rented',
   },
   {
     id: 3,
     name: 'Road Bike Pro',
-    image:
-      'https://images.unsplash.com/photo-1507035895480-2b3156c31fc8?auto=format&fit=crop&w=900&q=85',
+    image: 'https://images.unsplash.com/photo-1507035895480-2b3156c31fc8?auto=format&fit=crop&w=900&q=85',
     status: 'Available',
   },
   {
     id: 4,
     name: 'Urban Bike Green',
-    image:
-      'https://images.unsplash.com/photo-1571068316344-75bc76f77890?auto=format&fit=crop&w=900&q=85',
+    image: 'https://images.unsplash.com/photo-1571068316344-75bc76f77890?auto=format&fit=crop&w=900&q=85',
     status: 'Maintenance',
   },
   {
     id: 5,
     name: 'Mountain Bike Trail',
-    image:
-      'https://images.unsplash.com/photo-1544191696-15693072e0b6?auto=format&fit=crop&w=900&q=85',
+    image: 'https://images.unsplash.com/photo-1544191696-15693072e0b6?auto=format&fit=crop&w=900&q=85',
     status: 'Available',
   },
   {
     id: 6,
     name: 'City Bike Comfort',
-    image:
-      'https://images.unsplash.com/photo-1505705694340-019e1e335916?auto=format&fit=crop&w=900&q=85',
+    image: 'https://images.unsplash.com/photo-1505705694340-019e1e335916?auto=format&fit=crop&w=900&q=85',
     status: 'Unavailable',
   },
 ]
+
+const statusLabels = {
+  Available: 'Tersedia',
+  Rented: 'Sedang Disewa',
+  Maintenance: 'Dalam Perbaikan',
+  Unavailable: 'Tidak Tersedia',
+}
 
 const statusStyles = {
   Available: 'bg-[#EAEAEA] text-[#222222] border-[#D8D8D8]',
@@ -83,13 +84,8 @@ function BikeManagement() {
   const fileInputRef = useRef(null)
 
   const filteredBikes = bikes.filter((bike) => {
-    const matchesSearch = bike.name
-      .toLowerCase()
-      .includes(search.toLowerCase())
-
-    const matchesFilter =
-      filter === 'All' || bike.status === filter
-
+    const matchesSearch = bike.name.toLowerCase().includes(search.toLowerCase())
+    const matchesFilter = filter === 'All' || bike.status === filter
     return matchesSearch && matchesFilter
   })
 
@@ -116,38 +112,33 @@ function BikeManagement() {
     setEditingBike(null)
     setForm(emptyForm)
     setImagePreview('')
+    if (fileInputRef.current) fileInputRef.current.value = ''
   }
 
   const handleImageChange = (event) => {
     const file = event.target.files?.[0]
-
     if (!file) return
 
     if (!file.type.startsWith('image/')) {
-      alert('Please select a valid image file.')
+      alert('Silakan pilih file gambar yang valid.')
       event.target.value = ''
       return
     }
 
     if (file.size > 5 * 1024 * 1024) {
-      alert('Image size must not exceed 5 MB.')
+      alert('Ukuran gambar maksimal 5 MB.')
       event.target.value = ''
       return
     }
 
     const previewUrl = URL.createObjectURL(file)
 
-    setForm((prev) => ({
-      ...prev,
-      image: previewUrl,
-    }))
-
+    setForm((prev) => ({ ...prev, image: previewUrl }))
     setImagePreview(previewUrl)
   }
 
   const handleSubmit = (event) => {
     event.preventDefault()
-
     if (!form.name.trim()) return
 
     if (editingBike) {
@@ -160,8 +151,8 @@ function BikeManagement() {
                 image: form.image,
                 status: form.status,
               }
-            : bike,
-        ),
+            : bike
+        )
       )
     } else {
       const newBike = {
@@ -179,11 +170,7 @@ function BikeManagement() {
 
   const handleDelete = () => {
     if (!deleteTarget) return
-
-    setBikes((prev) =>
-      prev.filter((bike) => bike.id !== deleteTarget.id),
-    )
-
+    setBikes((prev) => prev.filter((bike) => bike.id !== deleteTarget.id))
     setDeleteTarget(null)
   }
 
@@ -197,20 +184,17 @@ function BikeManagement() {
 
   return (
     <div className="mx-auto max-w-7xl space-y-7">
-
-      {/* Page Heading */}
+      {/* Judul Halaman */}
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
         <div>
           <p className="text-xs font-semibold tracking-[0.2em] text-[#777777]">
-            INVENTORY
+            INVENTARIS
           </p>
-
           <h1 className="mt-2 font-['Space_Grotesk'] text-3xl font-bold tracking-tight text-[#111111]">
-            Bike Management
+            Manajemen Sepeda
           </h1>
-
           <p className="mt-2 text-sm text-[#777777]">
-            Manage your bicycle collection and availability.
+            Kelola koleksi sepeda dan ketersediaannya.
           </p>
         </div>
 
@@ -220,26 +204,20 @@ function BikeManagement() {
           className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#111111] px-5 py-3 text-sm font-semibold text-white transition hover:bg-[#333333]"
         >
           <Plus size={18} />
-          Add New Bike
+          Tambah Sepeda
         </button>
       </div>
 
-      {/* Summary */}
+      {/* Ringkasan */}
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         {[
-          { label: 'Total Bikes', value: statusCounts.All },
-          { label: 'Available', value: statusCounts.Available },
-          { label: 'Rented', value: statusCounts.Rented },
-          { label: 'Maintenance', value: statusCounts.Maintenance },
+          { label: 'Total Sepeda', value: statusCounts.All },
+          { label: 'Tersedia', value: statusCounts.Available },
+          { label: 'Sedang Disewa', value: statusCounts.Rented },
+          { label: 'Dalam Perbaikan', value: statusCounts.Maintenance },
         ].map((item) => (
-          <div
-            key={item.label}
-            className="rounded-2xl border border-[#E5E5E5] bg-white p-5"
-          >
-            <p className="text-xs font-medium text-[#888888]">
-              {item.label}
-            </p>
-
+          <div key={item.label} className="rounded-2xl border border-[#E5E5E5] bg-white p-5">
+            <p className="text-xs font-medium text-[#888888]">{item.label}</p>
             <p className="mt-2 font-['Space_Grotesk'] text-2xl font-bold text-[#111111]">
               {item.value}
             </p>
@@ -247,19 +225,15 @@ function BikeManagement() {
         ))}
       </div>
 
-      {/* Search and Filter */}
+      {/* Pencarian dan Filter */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="relative w-full sm:max-w-sm">
-          <Search
-            size={18}
-            className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#999999]"
-          />
-
+          <Search size={18} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#999999]" />
           <input
             type="text"
             value={search}
             onChange={(event) => setSearch(event.target.value)}
-            placeholder="Search bicycle..."
+            placeholder="Cari nama sepeda..."
             className="w-full rounded-xl border border-[#E5E5E5] bg-white py-3 pl-11 pr-4 text-sm text-[#111111] outline-none transition placeholder:text-[#AAAAAA] focus:border-[#111111]"
           />
         </div>
@@ -270,21 +244,17 @@ function BikeManagement() {
             onChange={(event) => setFilter(event.target.value)}
             className="w-full appearance-none rounded-xl border border-[#E5E5E5] bg-white px-4 py-3 text-sm text-[#333333] outline-none transition focus:border-[#111111]"
           >
-            <option value="All">All Status</option>
-            <option value="Available">Available</option>
-            <option value="Rented">Rented</option>
-            <option value="Maintenance">Maintenance</option>
-            <option value="Unavailable">Unavailable</option>
+            <option value="All">Semua Status</option>
+            <option value="Available">Tersedia</option>
+            <option value="Rented">Sedang Disewa</option>
+            <option value="Maintenance">Dalam Perbaikan</option>
+            <option value="Unavailable">Tidak Tersedia</option>
           </select>
-
-          <ChevronDown
-            size={17}
-            className="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 text-[#888888]"
-          />
+          <ChevronDown size={17} className="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 text-[#888888]" />
         </div>
       </div>
 
-      {/* Bike Cards */}
+      {/* Daftar Sepeda */}
       <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
         {filteredBikes.map((bike) => (
           <div
@@ -304,10 +274,8 @@ function BikeManagement() {
                 </div>
               )}
 
-              <span
-                className={`absolute left-4 top-4 rounded-full border px-3 py-1.5 text-[11px] font-semibold ${statusStyles[bike.status]}`}
-              >
-                {bike.status}
+              <span className={`absolute left-4 top-4 rounded-full border px-3 py-1.5 text-[11px] font-semibold ${statusStyles[bike.status]}`}>
+                {statusLabels[bike.status]}
               </span>
             </div>
 
@@ -316,11 +284,7 @@ function BikeManagement() {
                 <h3 className="font-['Space_Grotesk'] text-base font-bold text-[#111111]">
                   {bike.name}
                 </h3>
-
-                <Bike
-                  size={19}
-                  className="shrink-0 text-[#999999]"
-                />
+                <Bike size={19} className="shrink-0 text-[#999999]" />
               </div>
 
               <div className="mt-5 flex gap-2 border-t border-[#EEEEEE] pt-4">
@@ -330,7 +294,7 @@ function BikeManagement() {
                   className="flex flex-1 items-center justify-center gap-2 rounded-lg border border-[#E5E5E5] py-2.5 text-xs font-semibold text-[#333333] transition hover:border-[#111111] hover:bg-[#F5F5F5]"
                 >
                   <Pencil size={15} />
-                  Edit
+                  Ubah
                 </button>
 
                 <button
@@ -339,7 +303,7 @@ function BikeManagement() {
                   className="flex items-center justify-center gap-2 rounded-lg border border-[#E5E5E5] px-4 py-2.5 text-xs font-semibold text-[#666666] transition hover:border-[#111111] hover:bg-[#111111] hover:text-white"
                 >
                   <Trash2 size={15} />
-                  Delete
+                  Hapus
                 </button>
               </div>
             </div>
@@ -347,22 +311,18 @@ function BikeManagement() {
         ))}
       </div>
 
-      {/* Empty State */}
+      {/* Kondisi Kosong */}
       {filteredBikes.length === 0 && (
         <div className="rounded-2xl border border-dashed border-[#D5D5D5] bg-white py-16 text-center">
           <Bike size={38} className="mx-auto text-[#AAAAAA]" />
-
-          <h3 className="mt-4 font-semibold text-[#222222]">
-            No bikes found
-          </h3>
-
+          <h3 className="mt-4 font-semibold text-[#222222]">Sepeda tidak ditemukan</h3>
           <p className="mt-2 text-sm text-[#888888]">
-            Try another search or add a new bicycle.
+            Coba kata kunci lain atau tambahkan sepeda baru.
           </p>
         </div>
       )}
 
-      {/* Add / Edit Modal */}
+      {/* Modal Tambah / Ubah Sepeda */}
       {modalOpen && (
         <div
           className="fixed inset-0 z-[60] flex items-center justify-center overflow-y-auto bg-black/60 p-4 backdrop-blur-sm"
@@ -374,14 +334,12 @@ function BikeManagement() {
             <div className="flex items-center justify-between border-b border-[#EEEEEE] px-6 py-5">
               <div>
                 <h2 className="font-['Space_Grotesk'] text-xl font-bold text-[#111111]">
-                  {editingBike ? 'Edit Bike' : 'Add New Bike'}
+                  {editingBike ? 'Ubah Data Sepeda' : 'Tambah Sepeda Baru'}
                 </h2>
-
                 <p className="mt-1 text-xs text-[#888888]">
-                  Enter your bicycle information below.
+                  Lengkapi informasi sepeda di bawah ini.
                 </p>
               </div>
-
               <button
                 type="button"
                 onClick={closeModal}
@@ -392,11 +350,10 @@ function BikeManagement() {
             </div>
 
             <form onSubmit={handleSubmit} className="space-y-5 p-6">
-
-              {/* Image Upload */}
+              {/* Unggah Foto */}
               <div>
                 <label className="mb-2 block text-sm font-semibold text-[#222222]">
-                  Bike Image
+                  Foto Sepeda
                 </label>
 
                 <input
@@ -414,15 +371,10 @@ function BikeManagement() {
                 >
                   {imagePreview ? (
                     <div className="relative h-48 w-full">
-                      <img
-                        src={imagePreview}
-                        alt="Bike preview"
-                        className="h-full w-full object-cover"
-                      />
-
+                      <img src={imagePreview} alt="Pratinjau sepeda" className="h-full w-full object-cover" />
                       <span className="absolute bottom-3 right-3 flex items-center gap-2 rounded-lg bg-white px-3 py-2 text-xs font-semibold text-[#222222] shadow">
                         <Upload size={14} />
-                        Change Image
+                        Ganti Foto
                       </span>
                     </div>
                   ) : (
@@ -430,36 +382,24 @@ function BikeManagement() {
                       <div className="flex h-12 w-12 items-center justify-center rounded-full bg-[#EAEAEA] text-[#222222]">
                         <ImagePlus size={23} />
                       </div>
-
-                      <p className="mt-3 text-sm font-semibold text-[#222222]">
-                        Upload bike image
-                      </p>
-
-                      <p className="mt-1 text-xs text-[#888888]">
-                        PNG, JPG or WEBP (max. 5 MB)
-                      </p>
+                      <p className="mt-3 text-sm font-semibold text-[#222222]">Unggah foto sepeda</p>
+                      <p className="mt-1 text-xs text-[#888888]">PNG, JPG, atau WEBP (maks. 5 MB)</p>
                     </div>
                   )}
                 </button>
               </div>
 
-              {/* Bike Name */}
+              {/* Nama Sepeda */}
               <div>
                 <label className="mb-2 block text-sm font-semibold text-[#222222]">
-                  Bike Name
+                  Nama Sepeda
                 </label>
-
                 <input
                   type="text"
                   required
                   value={form.name}
-                  onChange={(event) =>
-                    setForm((prev) => ({
-                      ...prev,
-                      name: event.target.value,
-                    }))
-                  }
-                  placeholder="e.g. Mountain Bike Alpha"
+                  onChange={(event) => setForm((prev) => ({ ...prev, name: event.target.value }))}
+                  placeholder="Contoh: Mountain Bike Alpha"
                   className="w-full rounded-xl border border-[#E5E5E5] px-4 py-3 text-sm text-[#111111] outline-none transition placeholder:text-[#AAAAAA] focus:border-[#111111]"
                 />
               </div>
@@ -467,41 +407,34 @@ function BikeManagement() {
               {/* Status */}
               <div>
                 <label className="mb-2 block text-sm font-semibold text-[#222222]">
-                  Status
+                  Status Sepeda
                 </label>
-
                 <select
                   value={form.status}
-                  onChange={(event) =>
-                    setForm((prev) => ({
-                      ...prev,
-                      status: event.target.value,
-                    }))
-                  }
+                  onChange={(event) => setForm((prev) => ({ ...prev, status: event.target.value }))}
                   className="w-full rounded-xl border border-[#E5E5E5] bg-white px-4 py-3 text-sm text-[#222222] outline-none transition focus:border-[#111111]"
                 >
-                  <option value="Available">Available</option>
-                  <option value="Rented">Rented</option>
-                  <option value="Maintenance">Maintenance</option>
-                  <option value="Unavailable">Unavailable</option>
+                  <option value="Available">Tersedia</option>
+                  <option value="Rented">Sedang Disewa</option>
+                  <option value="Maintenance">Dalam Perbaikan</option>
+                  <option value="Unavailable">Tidak Tersedia</option>
                 </select>
               </div>
 
-              {/* Actions */}
+              {/* Tombol */}
               <div className="flex gap-3 border-t border-[#EEEEEE] pt-5">
                 <button
                   type="button"
                   onClick={closeModal}
                   className="flex-1 rounded-xl border border-[#E5E5E5] px-4 py-3 text-sm font-semibold text-[#555555] transition hover:bg-[#F5F5F5]"
                 >
-                  Cancel
+                  Batal
                 </button>
-
                 <button
                   type="submit"
                   className="flex-1 rounded-xl bg-[#111111] px-4 py-3 text-sm font-semibold text-white transition hover:bg-[#333333]"
                 >
-                  {editingBike ? 'Save Changes' : 'Add Bike'}
+                  {editingBike ? 'Simpan Perubahan' : 'Tambah Sepeda'}
                 </button>
               </div>
             </form>
@@ -509,7 +442,7 @@ function BikeManagement() {
         </div>
       )}
 
-      {/* Delete Confirmation */}
+      {/* Konfirmasi Hapus */}
       {deleteTarget && (
         <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm">
           <div className="w-full max-w-sm rounded-2xl bg-white p-6 shadow-2xl">
@@ -518,15 +451,12 @@ function BikeManagement() {
             </div>
 
             <h2 className="mt-4 font-['Space_Grotesk'] text-xl font-bold text-[#111111]">
-              Delete Bike?
+              Hapus Sepeda?
             </h2>
-
             <p className="mt-2 text-sm leading-6 text-[#777777]">
-              Are you sure you want to delete{' '}
-              <span className="font-semibold text-[#222222]">
-                {deleteTarget.name}
-              </span>
-              ? This action cannot be undone.
+              Apakah Anda yakin ingin menghapus{' '}
+              <span className="font-semibold text-[#222222]">{deleteTarget.name}</span>?
+              Tindakan ini tidak dapat dibatalkan.
             </p>
 
             <div className="mt-6 flex gap-3">
@@ -535,15 +465,14 @@ function BikeManagement() {
                 onClick={() => setDeleteTarget(null)}
                 className="flex-1 rounded-xl border border-[#E5E5E5] px-4 py-3 text-sm font-semibold text-[#555555] transition hover:bg-[#F5F5F5]"
               >
-                Cancel
+                Batal
               </button>
-
               <button
                 type="button"
                 onClick={handleDelete}
                 className="flex-1 rounded-xl bg-[#111111] px-4 py-3 text-sm font-semibold text-white transition hover:bg-[#333333]"
               >
-                Delete
+                Ya, Hapus
               </button>
             </div>
           </div>

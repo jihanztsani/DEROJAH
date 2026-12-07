@@ -1,21 +1,24 @@
 
-import { ArrowUpRight, Bike, Compass, ShieldCheck } from 'lucide-react'
+import { ArrowUpRight, Bike, Compass, Sparkles } from 'lucide-react'
 
 const features = [
   {
     icon: Bike,
-    title: 'Quality Bikes',
-    description: 'Well-maintained bicycles ready for your next journey.',
+    title: 'Sepeda Pilihan',
+    description:
+      'Beragam pilihan sepeda untuk menemani aktivitas dan gaya berkendaramu.',
   },
   {
     icon: Compass,
-    title: 'Explore Freely',
-    description: 'Discover new places and enjoy every moment of the ride.',
+    title: 'Jelajahi Kota',
+    description:
+      'Nikmati suasana kota, temukan tempat baru, dan ciptakan cerita di setiap perjalanan.',
   },
   {
-    icon: ShieldCheck,
-    title: 'Easy Experience',
-    description: 'Simple booking and convenient bicycle pickup.',
+    icon: Sparkles,
+    title: 'Gaya Tanpa Batas',
+    description:
+      'Lebih dari sekadar bersepeda. Ekspresikan gayamu dan nikmati setiap momennya.',
   },
 ]
 
@@ -28,57 +31,47 @@ function AboutSection() {
         <div className="grid items-center gap-14 lg:grid-cols-2">
 
           {/* Image */}
-          <div className="relative">
-            <div className="overflow-hidden rounded-xl">
-              <img
-                src="https://images.unsplash.com/photo-1517649763962-0c623066013b?auto=format&fit=crop&w=1200&q=85"
-                alt="Cycling adventure"
-                className="h-[420px] w-full object-cover transition duration-700 hover:scale-105 md:h-[540px]"
-              />
-            </div>
-
-            {/* Floating Badge */}
-            <div className="absolute -bottom-7 -right-3 rounded-xl bg-[#111111] p-6 shadow-xl sm:right-6">
-              <p className="font-['Space_Grotesk'] text-4xl font-bold text-white">
-                RIDE.
-              </p>
-
-              <p className="mt-1 text-xs font-bold tracking-[0.2em] text-white/50">
-                EXPLORE. REPEAT.
-              </p>
-            </div>
+          <div className="overflow-hidden rounded-xl">
+            <img
+              src="https://images.unsplash.com/photo-1517649763962-0c623066013b?auto=format&fit=crop&w=1200&q=85"
+              alt="Aktivitas bersepeda"
+              className="h-[420px] w-full object-cover transition duration-700 hover:scale-105 md:h-[540px]"
+            />
           </div>
 
           {/* Text Content */}
           <div className="pt-4 lg:pt-0">
             <p className="mb-5 text-xs font-bold tracking-[0.3em] text-[#777777]">
-              GET TO KNOW US
+              KENALAN DENGAN DEROJAH
             </p>
 
-            <h2 className="font-['Space_Grotesk'] text-4xl font-bold leading-tight text-[#111111] sm:text-5xl md:text-6xl">
-              MORE THAN
+            <h2 className="text-4xl font-bold leading-tight text-[#111111] sm:text-5xl md:text-6xl">
+              BAHAN
               <br />
-              JUST A <span className="text-[#999999]">RIDE.</span>
+              <span className="text-[#999999]">KALCERMU.</span>
             </h2>
 
             <p className="mt-7 text-base leading-8 text-[#666666]">
-              Derojah is a bicycle rental platform created to make
-              cycling more accessible, convenient, and enjoyable.
-              We believe every ride is an opportunity to explore,
-              discover, and experience something new.
+              Derojah adalah tempat penyewaan sepeda yang hadir
+              untuk kamu yang ingin menikmati pengalaman bersepeda
+              dengan cara yang lebih seru, santai, dan penuh gaya.
+              Kami menyediakan pilihan sepeda untuk menemani
+              berbagai aktivitas dan perjalananmu.
             </p>
 
             <p className="mt-4 text-base leading-8 text-[#666666]">
-              Whether you are exploring the city, enjoying a casual
-              ride, or seeking a new adventure, Derojah is here to
-              help you find the right bicycle for your journey.
+              Mau keliling kota pekanbaru, nongkrong bareng teman, mencari
+              suasana baru, atau sekadar menikmati jalanan?
+              Derojah siap jadi bagian dari setiap perjalananmu.
+              Karena sepeda bukan cuma soal perjalanan,
+              tetapi juga tentang gaya dan cerita yang kamu bawa.
             </p>
 
             <a
               href="#bikes"
               className="mt-8 inline-flex items-center gap-3 rounded-full bg-[#111111] px-7 py-4 text-sm font-bold text-white transition hover:bg-[#333333]"
             >
-              EXPLORE DEROJAH
+              PILIH SEPEDAMU
               <ArrowUpRight size={18} />
             </a>
           </div>
@@ -96,7 +89,7 @@ function AboutSection() {
                 </div>
 
                 <div>
-                  <h3 className="font-['Space_Grotesk'] text-xl font-bold text-[#111111]">
+                  <h3 className="text-xl font-bold text-[#111111]">
                     {feature.title}
                   </h3>
 

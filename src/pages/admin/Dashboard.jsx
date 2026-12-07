@@ -9,27 +9,27 @@ import {
 
 const statistics = [
   {
-    title: 'Total Bookings',
+    title: 'Total Penyewaan',
     value: '128',
-    change: '+12.5%',
+    change: '+12,5%',
     icon: ClipboardList,
   },
   {
-    title: 'Total Bikes',
+    title: 'Total Sepeda',
     value: '17',
-    change: 'Across 3 categories',
+    change: 'Dalam 3 kategori',
     icon: Bike,
   },
   {
-    title: 'Active Customers',
+    title: 'Pelanggan Aktif',
     value: '86',
-    change: '+8.2%',
+    change: '+8,2%',
     icon: Users,
   },
   {
-    title: 'Total Revenue',
+    title: 'Total Pendapatan',
     value: 'Rp4.850.000',
-    change: '+15.3%',
+    change: '+15,3%',
     icon: Wallet,
   },
 ]
@@ -65,6 +65,12 @@ const recentBookings = [
   },
 ]
 
+const statusLabels = {
+  Confirmed: 'Dikonfirmasi',
+  Pending: 'Menunggu',
+  Completed: 'Selesai',
+}
+
 const statusStyles = {
   Confirmed: 'bg-[#EEEEEE] text-[#222222]',
   Pending: 'bg-[#F5F5F5] text-[#777777]',
@@ -72,7 +78,7 @@ const statusStyles = {
 }
 
 function Dashboard() {
-  const currentDate = new Date().toLocaleDateString('en-US', {
+  const currentDate = new Date().toLocaleDateString('id-ID', {
     weekday: 'long',
     day: 'numeric',
     month: 'long',
@@ -81,29 +87,28 @@ function Dashboard() {
 
   return (
     <div className="mx-auto max-w-7xl space-y-8">
-
-      {/* Welcome Section */}
+      {/* Bagian Sambutan */}
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
         <div>
           <p className="text-sm font-semibold tracking-wide text-[#777777]">
-            OVERVIEW
+            RINGKASAN
           </p>
 
           <h1 className="mt-2 font-['Space_Grotesk'] text-3xl font-bold text-[#111111]">
-            Welcome Back, Admin.
+            Selamat Datang, Admin.
           </h1>
 
           <p className="mt-2 text-sm text-[#888888]">
-            Here's what's happening with your rental business today.
+            Berikut adalah ringkasan aktivitas penyewaan Derojah.
           </p>
         </div>
 
-        <div className="rounded-xl border border-[#E5E5E5] bg-white px-4 py-3 text-sm text-[#555555]">
+        <div className="rounded-xl border border-[#E5E5E5] bg-white px-4 py-3 text-sm capitalize text-[#555555]">
           {currentDate}
         </div>
       </div>
 
-      {/* Statistics Cards */}
+      {/* Kartu Statistik */}
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {statistics.map((item) => {
           const Icon = item.icon
@@ -128,11 +133,7 @@ function Dashboard() {
               </h3>
 
               <div className="mt-3 flex items-center gap-1.5 text-xs">
-                <ArrowUpRight
-                  size={15}
-                  className="text-[#555555]"
-                />
-
+                <ArrowUpRight size={15} className="text-[#555555]" />
                 <span className="font-semibold text-[#555555]">
                   {item.change}
                 </span>
@@ -142,19 +143,18 @@ function Dashboard() {
         })}
       </div>
 
-      {/* Recent Bookings and Rental Overview */}
+      {/* Penyewaan Terbaru dan Aktivitas Hari Ini */}
       <div className="grid gap-5 xl:grid-cols-[1.5fr_1fr]">
-
-        {/* Recent Bookings */}
+        {/* Penyewaan Terbaru */}
         <section className="overflow-hidden rounded-2xl border border-[#E5E5E5] bg-white">
           <div className="flex items-center justify-between border-b border-[#EEEEEE] p-5">
             <div>
               <h2 className="font-['Space_Grotesk'] font-bold text-[#111111]">
-                Recent Bookings
+                Penyewaan Terbaru
               </h2>
 
               <p className="mt-1 text-xs text-[#888888]">
-                Latest customer reservations
+                Daftar pemesanan pelanggan terbaru
               </p>
             </div>
 
@@ -162,7 +162,7 @@ function Dashboard() {
               type="button"
               className="text-xs font-semibold text-[#333333] transition hover:text-black hover:underline"
             >
-              View All
+              Lihat Semua
             </button>
           </div>
 
@@ -170,10 +170,10 @@ function Dashboard() {
             <table className="w-full min-w-[600px] text-left">
               <thead className="bg-[#F7F7F7] text-[11px] uppercase tracking-wider text-[#888888]">
                 <tr>
-                  <th className="px-5 py-3 font-semibold">Booking ID</th>
-                  <th className="px-5 py-3 font-semibold">Customer</th>
-                  <th className="px-5 py-3 font-semibold">Bike</th>
-                  <th className="px-5 py-3 font-semibold">Date</th>
+                  <th className="px-5 py-3 font-semibold">Kode Penyewaan</th>
+                  <th className="px-5 py-3 font-semibold">Pelanggan</th>
+                  <th className="px-5 py-3 font-semibold">Sepeda</th>
+                  <th className="px-5 py-3 font-semibold">Tanggal</th>
                   <th className="px-5 py-3 font-semibold">Status</th>
                 </tr>
               </thead>
@@ -202,11 +202,9 @@ function Dashboard() {
 
                     <td className="px-5 py-4">
                       <span
-                        className={`rounded-full px-2.5 py-1 text-xs font-semibold ${
-                          statusStyles[booking.status]
-                        }`}
+                        className={`rounded-full px-2.5 py-1 text-xs font-semibold ${statusStyles[booking.status]}`}
                       >
-                        {booking.status}
+                        {statusLabels[booking.status]}
                       </span>
                     </td>
                   </tr>
@@ -216,24 +214,24 @@ function Dashboard() {
           </div>
         </section>
 
-        {/* Today's Activity */}
+        {/* Aktivitas Hari Ini */}
         <section className="rounded-2xl bg-[#111111] p-6 text-white">
           <p className="text-xs font-semibold tracking-[0.18em] text-white/50">
-            RENTAL OVERVIEW
+            RINGKASAN PENYEWAAN
           </p>
 
           <h2 className="mt-3 font-['Space_Grotesk'] text-2xl font-bold">
-            Today's Activity
+            Aktivitas Hari Ini
           </h2>
 
           <p className="mt-2 text-sm text-white/50">
-            Overview of today's bicycle rentals.
+            Ringkasan aktivitas penyewaan sepeda hari ini.
           </p>
 
           <div className="mt-7 space-y-5">
             <div className="flex items-center justify-between">
               <span className="text-sm text-white/65">
-                Bikes Rented
+                Sepeda Disewa
               </span>
 
               <span className="text-xl font-bold">
@@ -248,7 +246,7 @@ function Dashboard() {
             <div className="grid grid-cols-2 gap-3">
               <div className="rounded-xl border border-white/10 bg-white/5 p-4">
                 <p className="text-xs text-white/45">
-                  Available
+                  Tersedia
                 </p>
 
                 <p className="mt-2 text-2xl font-bold text-white">
@@ -258,7 +256,7 @@ function Dashboard() {
 
               <div className="rounded-xl border border-white/10 bg-white/5 p-4">
                 <p className="text-xs text-white/45">
-                  Rented
+                  Sedang Disewa
                 </p>
 
                 <p className="mt-2 text-2xl font-bold text-white">
@@ -270,12 +268,11 @@ function Dashboard() {
         </section>
       </div>
 
-      {/* Information Notice */}
+      {/* Informasi */}
       <p className="text-xs text-[#888888]">
-        Dashboard preview menggunakan data dummy. Informasi akan
-        terhubung dengan database setelah tahap integrasi backend.
+        Dasbor saat ini masih menggunakan data contoh. Informasi akan
+        terhubung dengan database setelah tahap integrasi backend selesai.
       </p>
-
     </div>
   )
 }

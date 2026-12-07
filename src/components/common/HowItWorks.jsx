@@ -1,127 +1,92 @@
 
-import {
-  Search,
-  CalendarCheck,
-  Bike,
-  ArrowUpRight,
-  CheckCircle2,
-} from 'lucide-react'
+import { ArrowUpRight } from 'lucide-react'
 
-const steps = [
-  {
-    number: '01',
-    title: 'Choose Your Bike',
-    description:
-      'Explore our bicycle collection and choose the perfect ride for your adventure.',
-    icon: Search,
-  },
-  {
-    number: '02',
-    title: 'Book Your Ride',
-    description:
-      'Select your rental date, duration, and complete your booking directly through our website.',
-    icon: CalendarCheck,
-  },
-  {
-    number: '03',
-    title: 'Pick Up & Ride',
-    description:
-      'Visit our location, pick up your bicycle, and enjoy your journey with Derojah.',
-    icon: Bike,
-  },
-]
+import alurPeminjaman from '../../assets/alur_peminjaman.png'
 
 function HowItWorks() {
   return (
     <section
       id="how-it-works"
-      className="bg-[#111111] px-6 py-24 lg:px-10"
+      className="relative overflow-hidden bg-[#111111] py-24 lg:py-32"
     >
-      <div className="mx-auto max-w-7xl">
-
-        {/* Heading */}
-        <div className="mb-16 flex flex-col justify-between gap-6 md:flex-row md:items-end">
-          <div>
-            <p className="mb-4 text-xs font-bold tracking-[0.3em] text-white/50">
-              SIMPLE & CONVENIENT
+      {/* Judul Bagian */}
+      <div className="mx-auto mb-12 flex max-w-7xl flex-col justify-between gap-8 px-6 lg:mb-16 lg:flex-row lg:items-end lg:px-10">
+        <div>
+          <div className="mb-6 flex items-center gap-3">
+            <span className="h-px w-10 bg-white/50" />
+            <p className="text-xs tracking-[0.3em] text-white/50">
+              MUDAH DAN PRAKTIS
             </p>
-
-            <h2 className="font-['Space_Grotesk'] text-4xl font-bold leading-tight text-white sm:text-5xl md:text-6xl">
-              YOUR RIDE,
-              <br />
-              <span className="text-white/40">YOUR WAY.</span>
-            </h2>
           </div>
 
-          <p className="max-w-sm text-sm leading-7 text-white/60">
-            Renting a bicycle has never been easier. Follow three
-            simple steps and get ready for your next adventure.
+          <h2 className="max-w-3xl text-4xl leading-tight text-white sm:text-5xl lg:text-7xl">
+            SEWA SEPEDA
+            <br />
+            <span className="text-white/35">JADI MUDAH.</span>
+          </h2>
+        </div>
+
+        <div className="max-w-sm lg:pb-2">
+          <p className="text-sm leading-7 text-white/60 sm:text-base">
+            Mendapatkan pengalaman bersepeda kini semakin mudah.
+            Pilih sepeda favoritmu, lakukan pemesanan, dan bersiaplah
+            untuk menikmati perjalanan bersama Derojah.
+          </p>
+        </div>
+      </div>
+
+      {/* Ilustrasi Alur Penyewaan */}
+      <div className="w-full">
+        <div className="mb-4 flex items-center justify-between px-6 lg:px-10">
+          <p className="text-[10px] tracking-[0.25em] text-white/40 sm:text-xs">
+            CARA PENYEWAAN
+          </p>
+
+          <p className="text-[10px] tracking-[0.2em] text-white/40 sm:text-xs">
+            01 — 02 — 03
           </p>
         </div>
 
-        {/* Steps */}
-        <div className="grid gap-5 md:grid-cols-3">
-          {steps.map((step) => {
-            const Icon = step.icon
+        <img
+          src={alurPeminjaman}
+          alt="Tiga langkah proses penyewaan sepeda Derojah"
+          className="block h-auto w-full"
+        />
 
-            return (
-              <article
-                key={step.number}
-                className="group relative rounded-xl border border-white/10 bg-white/[0.03] p-8 transition duration-300 hover:-translate-y-2 hover:border-white/30 hover:bg-white/[0.06]"
-              >
-                <div className="mb-12 flex items-center justify-between">
-                  <span className="font-['Space_Grotesk'] text-5xl font-bold text-white/15">
-                    {step.number}
-                  </span>
+        <div className="mt-5 flex flex-col justify-between gap-3 px-6 sm:flex-row sm:items-center lg:px-10">
+          <p className="text-xs leading-6 text-white/40 sm:text-sm">
+            Mulai dari memilih sepeda hingga siap memulai perjalanan.
+          </p>
 
-                  <div className="flex h-14 w-14 items-center justify-center rounded-full bg-white text-[#111111] transition group-hover:rotate-12">
-                    <Icon size={25} />
-                  </div>
-                </div>
+          <p className="text-[10px] tracking-[0.2em] text-white/40">
+            RENT. RIDE. REPAIR.
+          </p>
+        </div>
+      </div>
 
-                <h3 className="font-['Space_Grotesk'] text-2xl font-bold text-white">
-                  {step.title}
-                </h3>
+      {/* Tombol Ajakan */}
+      <div className="mx-auto mt-20 flex max-w-7xl flex-col justify-between gap-8 border-t border-white/10 px-6 pt-10 sm:flex-row sm:items-center lg:mt-24 lg:px-10">
+        <div>
+          <p className="mb-3 text-xs tracking-[0.25em] text-white/40">
+            SIAP UNTUK PETUALANGAN BERIKUTNYA?
+          </p>
 
-                <p className="mt-4 min-h-20 text-sm leading-7 text-white/55">
-                  {step.description}
-                </p>
-
-                <div className="mt-8 flex items-center gap-2 border-t border-white/10 pt-5 text-xs font-bold tracking-widest text-white/70">
-                  <CheckCircle2 size={15} />
-                  EASY RENTAL PROCESS
-                </div>
-
-                <ArrowUpRight
-                  size={20}
-                  className="absolute right-8 top-8 text-white/20 transition group-hover:text-white"
-                />
-              </article>
-            )
-          })}
+          <h3 className="text-2xl leading-tight text-white sm:text-3xl lg:text-4xl">
+            TEMUKAN SEPEDA PILIHANMU.
+          </h3>
         </div>
 
-        {/* Bottom Banner */}
-        <div className="mt-8 flex flex-col justify-between gap-6 rounded-xl border border-white/10 bg-[#1C1C1C] p-8 sm:flex-row sm:items-center">
-          <div>
-            <p className="text-xs font-bold tracking-[0.25em] text-white/50">
-              READY FOR YOUR NEXT ADVENTURE?
-            </p>
+        <a
+          href="#bikes"
+          className="group inline-flex w-fit items-center justify-center gap-4 rounded-full bg-white px-8 py-4 text-xs text-[#111111] transition duration-300 hover:bg-white/80"
+        >
+          LIHAT PILIHAN SEPEDA
 
-            <h3 className="mt-2 font-['Space_Grotesk'] text-2xl font-bold text-white sm:text-3xl">
-              LET'S FIND YOUR RIDE.
-            </h3>
-          </div>
-
-          <a
-            href="#bikes"
-            className="inline-flex items-center justify-center gap-3 rounded-full bg-white px-7 py-4 text-sm font-bold text-[#111111] transition hover:bg-[#DDDDDD]"
-          >
-            EXPLORE BIKES
-            <ArrowUpRight size={18} />
-          </a>
-        </div>
-
+          <ArrowUpRight
+            size={18}
+            className="transition-transform duration-300 group-hover:translate-x-1 group-hover:-translate-y-1"
+          />
+        </a>
       </div>
     </section>
   )

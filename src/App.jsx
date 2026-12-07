@@ -6,6 +6,8 @@ import Home from './pages/public/Home'
 import Bikes from './pages/public/Bikes'
 import BikeDetail from './pages/public/BikeDetail'
 import Booking from './pages/public/Booking'
+import Payment from './pages/public/Payment'
+import TrackBooking from './pages/public/TrackBooking'
 
 // Admin Pages
 import AdminLayout from './components/layout/AdminLayout'
@@ -22,6 +24,8 @@ function App() {
         <Route path="/bikes" element={<Bikes />} />
         <Route path="/bikes/:slug" element={<BikeDetail />} />
         <Route path="/booking" element={<Booking />} />
+        <Route path="/payment" element={<Payment />} />
+        <Route path="/track-booking" element={<TrackBooking />} />
 
         {/* ADMIN DASHBOARD */}
         <Route path="/admin" element={<AdminLayout />}>
