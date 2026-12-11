@@ -13,9 +13,47 @@ import {
   ShieldCheck,
   X,
   CheckCircle2,
+  RefreshCw,
 } from 'lucide-react'
 
+import { supabase } from '../../lib/supabase'
 import logo from '../../assets/logo hitam.png'
+
+const formatPrice = (price) =>
+  `Rp${Number(price || 0).toLocaleString('id-ID')}`
+
+const formatDuration = (hours) =>
+  Number(hours) === 24 ? '1 Hari' : `${hours} Jam`
+
+const getEndDateTime = (date, startTime, durationHours) => {
+  const [year, month, day] = date.split('-').map(Number)
+  const [hour, minute] = startTime.split(':').map(Number)
+
+  const endDate = new Date(
+    year,
+    month - 1,
+    day,
+    hour,
+    minute,
+  )
+
+  endDate.setHours(endDate.getHours() + Number(durationHours))
+
+  return endDate
+}
+
+const formatDate = (date) =>
+  date.toLocaleDateString('id-ID', {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+  })
+
+const formatTime = (date) =>
+  `${String(date.getHours()).padStart(2, '0')}:${String(
+    date.getMinutes(),
+  ).padStart(2, '0')}`
 
 function Booking() {
   const location = useLocation()
@@ -26,11 +64,27 @@ function Booking() {
   const [customerName, setCustomerName] = useState('')
   const [customerPhone, setCustomerPhone] = useState('')
   const [customerEmail, setCustomerEmail] = useState('')
-  const [notes, setNotes] = useState('')
-  const [showConfirmation, setShowConfirmation] = useState(false)
 
-  // Jika tidak ada data pemesanan, arahkan kembali ke katalog
-  if (!booking?.bike) {
+  const [showConfirmation, setShowConfirmation] = useState(false)
+  const [submitting, setSubmitting] = useState(false)
+  const [submitError, setSubmitError] = useState('')
+
+  const items = booking?.items || []
+
+  const isValidBooking =
+    booking &&
+    Array.isArray(items) &&
+    items.length > 0 &&
+    booking.date &&
+    booking.startTime &&
+    Number(booking.durationHours) > 0 &&
+    items.every(
+      (item) =>
+        item.bike_id &&
+        Number(item.quantity) > 0,
+    )
+
+  if (!isValidBooking) {
     return (
       <main className="flex min-h-screen flex-col items-center justify-center bg-[#F5F5F5] px-6 text-center">
         <div className="flex h-16 w-16 items-center justify-center rounded-full bg-[#E5E5E5] text-[#333333]">
@@ -56,88 +110,187 @@ function Booking() {
   }
 
   const {
-    bike,
     date,
     startTime,
-    endTime,
-    selectedSlots = [],
-    totalPrice,
+    durationHours,
+    dayType,
   } = booking
 
-  const dpPercentage = 30
-  const dpAmount = Math.ceil(Number(totalPrice) * dpPercentage / 100)
-  const remainingPayment = Number(totalPrice) - dpAmount
+  const endDateTime = getEndDateTime(
+    date,
+    startTime,
+    durationHours,
+  )
 
-  const rentalDate = new Date(`${date}T00:00:00`)
-
-  const formattedDate = rentalDate.toLocaleDateString('id-ID', {
+  const formattedDate = new Date(
+    `${date}T00:00:00`,
+  ).toLocaleDateString('id-ID', {
     weekday: 'long',
     day: 'numeric',
     month: 'long',
     year: 'numeric',
   })
 
-  const formatPrice = (price) =>
-    `Rp${Number(price || 0).toLocaleString('id-ID')}`
+  const formattedEndDate = formatDate(endDateTime)
 
-  // Membuka pop-up konfirmasi
+  const endTime = formatTime(endDateTime)
+
+  const totalQuantity = items.reduce(
+    (total, item) =>
+      total + Number(item.quantity || 0),
+    0,
+  )
+
+  // unit_price sekarang adalah tarif untuk satu unit
+  // berdasarkan durasi yang dipilih, bukan harga per jam.
+  const estimatedTotal = items.reduce(
+    (total, item) =>
+      total +
+      Number(item.unit_price || 0) *
+      Number(item.quantity || 0),
+    0,
+  )
+
+  const estimatedDp = Math.ceil(estimatedTotal * 0.5)
+  const estimatedRemaining = estimatedTotal - estimatedDp
+
   const handleSubmit = (event) => {
     event.preventDefault()
+    setSubmitError('')
+
+    if (!customerName.trim()) {
+      setSubmitError('Nama pelanggan wajib diisi.')
+      return
+    }
+
+    if (!customerPhone.trim()) {
+      setSubmitError('Nomor telepon wajib diisi.')
+      return
+    }
+
+    if (!/^[0-9+()\-\s]{8,20}$/.test(customerPhone.trim())) {
+      setSubmitError('Format nomor telepon tidak valid.')
+      return
+    }
+
+    if (items.length === 0) {
+      setSubmitError('Keranjang sepeda masih kosong.')
+      return
+    }
+
     setShowConfirmation(true)
   }
 
-  // Menyimpan data dan melanjutkan ke pembayaran
-  const handleConfirmBooking = () => {
-    const bookingCode = `DRJ-${Date.now().toString().slice(-6)}`
+  // Membuat transaksi asli melalui Supabase.
+  const handleConfirmBooking = async () => {
+    if (submitting) return
 
-    const confirmedBooking = {
-      ...booking,
+    setSubmitting(true)
+    setSubmitError('')
 
-      bookingCode,
-
-      customerName,
-      customerPhone,
-      phoneNumber: customerPhone,
-      customerEmail,
-      email: customerEmail,
-      notes,
-
-      customer: {
-        name: customerName,
-        phone: customerPhone,
-        email: customerEmail,
-        notes,
-      },
-
-      dpPercentage,
-      dpAmount,
-      remainingPayment,
-
-      bookingStatus: 'Menunggu Pembayaran',
-      paymentStatus: 'Belum Dibayar',
-      createdAt: new Date().toISOString(),
-    }
-
-    // Penyimpanan sementara di browser
     try {
-      const savedBookings = JSON.parse(
-        localStorage.getItem('derojahBookings') || '[]'
+      const rpcItems = items.map((item) => ({
+        bike_id: item.bike_id,
+        quantity: Number(item.quantity),
+      }))
+
+      const { data, error } = await supabase.rpc(
+        'create_booking',
+        {
+          p_customer_name: customerName.trim(),
+          p_customer_phone: customerPhone.trim(),
+          p_customer_email: customerEmail.trim() || null,
+          p_rental_date: date,
+          p_start_time: startTime,
+          p_duration_hours: Number(durationHours),
+          p_items: rpcItems,
+        },
       )
 
-      savedBookings.push(confirmedBooking)
+      if (error) {
+        throw error
+      }
 
-      localStorage.setItem(
-        'derojahBookings',
-        JSON.stringify(savedBookings)
-      )
+      if (!data || data.success !== true) {
+        throw new Error(
+          data?.message || 'Pesanan tidak berhasil dibuat.',
+        )
+      }
+
+      const databaseTotal = Number(data.total_price)
+      const databaseDp = Number(data.dp_amount)
+      const databaseRemaining = Number(data.remaining_payment)
+
+      if (
+        !Number.isFinite(databaseTotal) ||
+        !Number.isFinite(databaseDp) ||
+        !Number.isFinite(databaseRemaining)
+      ) {
+        throw new Error(
+          'Database mengembalikan rincian pembayaran yang tidak valid.',
+        )
+      }
+
+      // Semua kategori menggunakan tarif yang sama.
+      // Ambil harga per unit berdasarkan total transaksi database.
+      const databaseUnitPrice =
+        totalQuantity > 0
+          ? databaseTotal / totalQuantity
+          : 0
+
+      const confirmedItems = items.map((item) => ({
+        bike_id: item.bike_id,
+        slug: item.slug,
+        name: item.name,
+        quantity: Number(item.quantity),
+        unit_price: databaseUnitPrice,
+        subtotal:
+          databaseUnitPrice * Number(item.quantity),
+      }))
+
+      // Nilai pembayaran final sepenuhnya berasal dari database.
+      const confirmedBooking = {
+        bookingId: data.booking_id,
+        bookingCode: data.booking_code,
+
+        customerName: customerName.trim(),
+        customerPhone: customerPhone.trim(),
+        customerEmail: customerEmail.trim(),
+
+        date,
+        startTime,
+        endTime,
+        endDate: endDateTime.toISOString().slice(0, 10),
+        durationHours: Number(durationHours),
+        dayType,
+
+        items: confirmedItems,
+
+        totalPrice: databaseTotal,
+        dpAmount: databaseDp,
+        remainingPayment: databaseRemaining,
+
+        dpPercentage: 50,
+        bookingStatus: 'pending',
+        paymentStatus: 'pending',
+      }
+
+      navigate('/payment', {
+        replace: true,
+        state: confirmedBooking,
+      })
     } catch (error) {
-      console.error('Gagal menyimpan data pemesanan:', error)
-    }
+      console.error('Gagal membuat pemesanan:', error)
 
-    // Lanjut ke halaman pembayaran
-    navigate('/payment', {
-      state: confirmedBooking,
-    })
+      setSubmitError(
+        error.message ||
+        'Terjadi kesalahan saat membuat pemesanan. Silakan coba kembali.',
+      )
+
+      setShowConfirmation(false)
+    } finally {
+      setSubmitting(false)
+    }
   }
 
   return (
@@ -146,8 +299,6 @@ function Booking() {
       {/* HEADER */}
       <header className="bg-[#111111] px-6 py-5 text-white lg:px-10">
         <div className="mx-auto flex max-w-7xl items-center justify-between">
-
-          {/* LOGO DEROJAH */}
           <Link to="/" className="flex items-center">
             <img
               src={logo}
@@ -157,14 +308,12 @@ function Booking() {
           </Link>
 
           <Link
-            to={`/bikes/${bike.slug}`}
-            state={booking}
+            to={`/bikes/${items[0].slug}`}
             className="flex items-center gap-2 text-sm text-white/70 transition hover:text-white"
           >
             <ArrowLeft size={17} />
             Kembali ke Jadwal
           </Link>
-
         </div>
       </header>
 
@@ -177,7 +326,8 @@ function Booking() {
           </p>
 
           <h1 className="mt-2 text-3xl font-bold tracking-tight text-[#111111] sm:text-4xl">
-            Konfirmasi Pemesanan<span className="text-[#999999]">.</span>
+            Konfirmasi Pemesanan
+            <span className="text-[#999999]">.</span>
           </h1>
 
           <p className="mt-3 text-sm text-[#888888]">
@@ -189,7 +339,6 @@ function Booking() {
 
           {/* FORMULIR PELANGGAN */}
           <section>
-
             <div className="flex items-center gap-3 border-b border-[#DDDDDD] pb-5">
               <span className="flex h-10 w-10 items-center justify-center rounded-full bg-[#E5E5E5] text-[#333333]">
                 <UserRound size={19} />
@@ -214,7 +363,7 @@ function Booking() {
                   htmlFor="customerName"
                   className="mb-2 block text-sm font-semibold text-[#222222]"
                 >
-                  Nama Lengkap <span className="text-[#777777]">*</span>
+                  Nama Lengkap *
                 </label>
 
                 <div className="relative">
@@ -227,9 +376,12 @@ function Booking() {
                     id="customerName"
                     type="text"
                     value={customerName}
-                    onChange={(event) => setCustomerName(event.target.value)}
+                    onChange={(event) =>
+                      setCustomerName(event.target.value)
+                    }
                     placeholder="Masukkan nama lengkap"
                     required
+                    maxLength={150}
                     className="w-full rounded-lg border border-[#DDDDDD] bg-white py-3.5 pl-11 pr-4 text-sm text-[#111111] outline-none transition placeholder:text-[#AAAAAA] focus:border-[#111111] focus:ring-1 focus:ring-[#111111]"
                   />
                 </div>
@@ -241,7 +393,7 @@ function Booking() {
                   htmlFor="customerPhone"
                   className="mb-2 block text-sm font-semibold text-[#222222]"
                 >
-                  Nomor Telepon <span className="text-[#777777]">*</span>
+                  Nomor Telepon *
                 </label>
 
                 <div className="relative">
@@ -254,9 +406,12 @@ function Booking() {
                     id="customerPhone"
                     type="tel"
                     value={customerPhone}
-                    onChange={(event) => setCustomerPhone(event.target.value)}
+                    onChange={(event) =>
+                      setCustomerPhone(event.target.value)
+                    }
                     placeholder="Contoh: 081234567890"
                     required
+                    maxLength={20}
                     className="w-full rounded-lg border border-[#DDDDDD] bg-white py-3.5 pl-11 pr-4 text-sm text-[#111111] outline-none transition placeholder:text-[#AAAAAA] focus:border-[#111111] focus:ring-1 focus:ring-[#111111]"
                   />
                 </div>
@@ -285,98 +440,85 @@ function Booking() {
                     id="customerEmail"
                     type="email"
                     value={customerEmail}
-                    onChange={(event) => setCustomerEmail(event.target.value)}
+                    onChange={(event) =>
+                      setCustomerEmail(event.target.value)
+                    }
                     placeholder="Masukkan alamat email"
+                    maxLength={254}
                     className="w-full rounded-lg border border-[#DDDDDD] bg-white py-3.5 pl-11 pr-4 text-sm text-[#111111] outline-none transition placeholder:text-[#AAAAAA] focus:border-[#111111] focus:ring-1 focus:ring-[#111111]"
                   />
                 </div>
               </div>
 
-              {/* CATATAN */}
-              <div>
-                <label
-                  htmlFor="notes"
-                  className="mb-2 block text-sm font-semibold text-[#222222]"
-                >
-                  Catatan Tambahan
+              {submitError && (
+                <p className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">
+                  {submitError}
+                </p>
+              )}
 
-                  <span className="ml-2 text-xs font-normal text-[#888888]">
-                    (Opsional)
-                  </span>
-                </label>
-
-                <textarea
-                  id="notes"
-                  rows={3}
-                  value={notes}
-                  onChange={(event) => setNotes(event.target.value)}
-                  placeholder="Tambahkan informasi jika diperlukan..."
-                  className="w-full resize-none rounded-lg border border-[#DDDDDD] bg-white px-4 py-3 text-sm text-[#111111] outline-none transition placeholder:text-[#AAAAAA] focus:border-[#111111] focus:ring-1 focus:ring-[#111111]"
-                />
-              </div>
-
-              {/* TOMBOL LANJUTKAN */}
               <button
                 type="submit"
                 className="flex w-full items-center justify-center gap-3 rounded-full bg-[#111111] px-7 py-4 text-sm font-bold text-white transition hover:bg-[#333333]"
               >
-                Lanjutkan ke Pembayaran
+                Periksa Pemesanan
                 <ArrowRight size={18} />
               </button>
 
               <p className="text-center text-xs text-[#888888]">
-                Pastikan informasi yang kamu masukkan sudah benar sebelum melanjutkan.
+                Pastikan informasi yang kamu masukkan sudah benar.
               </p>
-
             </form>
           </section>
 
-          {/* RINGKASAN PEMESANAN */}
+          {/* RINGKASAN */}
           <aside className="lg:sticky lg:top-8">
-
             <div className="rounded-xl border border-[#DDDDDD] bg-white p-5 sm:p-6">
 
-              <div className="flex items-center justify-between border-b border-[#EEEEEE] pb-5">
+              <div className="border-b border-[#EEEEEE] pb-5">
                 <h2 className="text-xl font-bold text-[#111111]">
                   Ringkasan Pemesanan
                 </h2>
-
-                <span className="rounded-full bg-[#F0F0F0] px-3 py-1 text-[10px] font-bold tracking-wider text-[#444444]">
-                  PERIKSA
-                </span>
               </div>
 
-              {/* INFORMASI SEPEDA */}
-              <div className="flex gap-4 py-5">
-                <img
-                  src={bike.image}
-                  alt={bike.name}
-                  className="h-24 w-28 rounded-lg bg-[#EEEEEE] object-cover"
-                />
+              {/* DAFTAR SEPEDA */}
+              <div className="space-y-4 py-5">
+                {items.map((item) => (
+                  <div
+                    key={item.bike_id}
+                    className="flex items-start justify-between gap-3"
+                  >
+                    <div>
+                      <h3 className="text-sm font-bold text-[#111111]">
+                        {item.name}
+                      </h3>
 
-                <div className="flex flex-1 flex-col justify-center">
-                  <p className="text-[10px] font-bold tracking-widest text-[#777777]">
-                    {bike.category}
-                  </p>
+                      <p className="mt-1 text-xs text-[#888888]">
+                        {item.quantity} unit × {formatDuration(durationHours)}
+                      </p>
 
-                  <h3 className="mt-1 text-lg font-bold text-[#111111]">
-                    {bike.name}
-                  </h3>
+                      <p className="mt-1 text-xs text-[#888888]">
+                        {formatPrice(item.unit_price)} / unit
+                      </p>
+                    </div>
 
-                  <p className="mt-1 text-xs text-[#888888]">
-                    {formatPrice(bike.price)} / jam
-                  </p>
-                </div>
+                    <p className="shrink-0 text-sm font-semibold text-[#222222]">
+                      {formatPrice(
+                        Number(item.unit_price) *
+                        Number(item.quantity),
+                      )}
+                    </p>
+                  </div>
+                ))}
               </div>
 
+              {/* JADWAL */}
               <div className="space-y-4 border-t border-[#EEEEEE] py-5">
-
                 <div className="flex gap-3">
                   <CalendarDays size={18} className="mt-0.5 text-[#555555]" />
 
                   <div>
                     <p className="text-xs text-[#888888]">
-                      Tanggal Penyewaan
+                      Tanggal Mulai
                     </p>
 
                     <p className="mt-1 text-sm font-semibold text-[#222222]">
@@ -398,11 +540,37 @@ function Booking() {
                     </p>
 
                     <p className="mt-1 text-xs text-[#888888]">
-                      {selectedSlots.length} jam dipilih
+                      {formatDuration(durationHours)} · {totalQuantity} unit sepeda
                     </p>
                   </div>
                 </div>
 
+                {endDateTime.toDateString() !==
+                  new Date(`${date}T00:00:00`).toDateString() && (
+                  <div className="flex gap-3">
+                    <CalendarDays size={18} className="mt-0.5 text-[#555555]" />
+
+                    <div>
+                      <p className="text-xs text-[#888888]">
+                        Tanggal Selesai
+                      </p>
+
+                      <p className="mt-1 text-sm font-semibold text-[#222222]">
+                        {formattedEndDate}
+                      </p>
+                    </div>
+                  </div>
+                )}
+
+                <div>
+                  <p className="text-xs text-[#888888]">
+                    Jenis Tarif
+                  </p>
+
+                  <p className="mt-1 text-sm font-semibold text-[#222222]">
+                    {dayType === 'weekend' ? 'Weekend' : 'Weekday'}
+                  </p>
+                </div>
               </div>
 
               {/* RINCIAN BIAYA */}
@@ -411,81 +579,68 @@ function Booking() {
                   Rincian Pembayaran
                 </h3>
 
-                <div className="space-y-3 text-sm">
-                  <div className="flex justify-between gap-3">
-                    <span className="text-[#888888]">
-                      Harga Sewa
-                    </span>
+                <div className="flex justify-between gap-3 text-sm">
+                  <span className="text-[#888888]">
+                    Total Biaya Sewa
+                  </span>
 
-                    <span className="font-semibold text-[#222222]">
-                      {formatPrice(bike.price)} × {selectedSlots.length}
-                    </span>
-                  </div>
-
-                  <div className="flex justify-between gap-3">
-                    <span className="text-[#888888]">
-                      Total Biaya Sewa
-                    </span>
-
-                    <span className="font-semibold text-[#222222]">
-                      {formatPrice(totalPrice)}
-                    </span>
-                  </div>
+                  <span className="font-semibold text-[#222222]">
+                    {formatPrice(estimatedTotal)}
+                  </span>
                 </div>
 
                 <div className="mt-5 border-t border-dashed border-[#DDDDDD] pt-5">
                   <div className="flex justify-between gap-3">
                     <span className="text-sm text-[#888888]">
-                      Uang Muka ({dpPercentage}%)
+                      Uang Muka (50%)
                     </span>
 
                     <span className="text-sm font-bold text-[#111111]">
-                      {formatPrice(dpAmount)}
+                      {formatPrice(estimatedDp)}
                     </span>
                   </div>
 
                   <div className="mt-3 flex justify-between gap-3">
                     <span className="text-sm text-[#888888]">
-                      Sisa Pembayaran
+                      Perkiraan Sisa Pembayaran
                     </span>
 
                     <span className="text-sm font-semibold text-[#222222]">
-                      {formatPrice(remainingPayment)}
+                      {formatPrice(estimatedRemaining)}
                     </span>
                   </div>
                 </div>
 
                 <div className="mt-5 rounded-lg bg-[#111111] p-4 text-white">
                   <p className="text-xs text-white/60">
-                    Bayar Sekarang (Uang Muka {dpPercentage}%)
+                    Perkiraan DP 50%
                   </p>
 
                   <p className="mt-1 text-2xl font-bold text-white">
-                    {formatPrice(dpAmount)}
+                    {formatPrice(estimatedDp)}
                   </p>
                 </div>
-
               </div>
 
               <div className="mt-5 flex gap-3 rounded-lg bg-[#F0F0F0] p-3">
                 <ShieldCheck size={19} className="shrink-0 text-[#444444]" />
 
                 <p className="text-xs leading-5 text-[#666666]">
-                  Periksa kembali detail pemesanan sebelum melanjutkan ke pembayaran.
+                  Harga dan ketersediaan akhir akan divalidasi kembali oleh database saat pesanan dibuat.
                 </p>
               </div>
-
             </div>
           </aside>
-
         </div>
       </div>
 
-      {/* POP-UP KONFIRMASI PEMESANAN */}
+      {/* POP-UP KONFIRMASI */}
       {showConfirmation && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 px-4 py-6 backdrop-blur-sm"
-          onClick={() => setShowConfirmation(false)}
+          onClick={() => {
+            if (!submitting) setShowConfirmation(false)
+          }}
         >
           <div
             role="dialog"
@@ -494,18 +649,16 @@ function Booking() {
             className="relative max-h-[90vh] w-full max-w-md overflow-y-auto rounded-2xl bg-white p-6 shadow-2xl sm:p-7"
             onClick={(event) => event.stopPropagation()}
           >
-
-            {/* TOMBOL TUTUP */}
             <button
               type="button"
+              disabled={submitting}
               onClick={() => setShowConfirmation(false)}
-              className="absolute right-5 top-5 flex h-9 w-9 items-center justify-center rounded-full bg-[#F0F0F0] text-[#555555] transition hover:bg-[#E0E0E0]"
+              className="absolute right-5 top-5 flex h-9 w-9 items-center justify-center rounded-full bg-[#F0F0F0] text-[#555555] transition hover:bg-[#E0E0E0] disabled:opacity-40"
               aria-label="Tutup konfirmasi"
             >
               <X size={18} />
             </button>
 
-            {/* IKON KONFIRMASI */}
             <div className="flex h-14 w-14 items-center justify-center rounded-full bg-[#F0F0F0] text-[#111111]">
               <CheckCircle2 size={30} />
             </div>
@@ -522,65 +675,49 @@ function Booking() {
             </h2>
 
             <p className="mt-2 text-sm leading-6 text-[#777777]">
-              Pastikan seluruh informasi berikut sudah benar sebelum melanjutkan ke pembayaran.
+              Pastikan informasi pelanggan, sepeda, dan jadwal sudah benar.
             </p>
 
-            {/* RINGKASAN */}
             <div className="mt-6 rounded-xl border border-[#E5E5E5] p-4">
-
-              <div className="flex items-center gap-3 border-b border-[#EEEEEE] pb-4">
-                <img
-                  src={bike.image}
-                  alt={bike.name}
-                  className="h-16 w-20 rounded-lg bg-[#EEEEEE] object-cover"
-                />
-
-                <div className="min-w-0">
-                  <p className="text-[10px] font-bold tracking-wider text-[#888888]">
-                    {bike.category}
-                  </p>
-
-                  <h3 className="mt-1 font-bold text-[#111111]">
-                    {bike.name}
-                  </h3>
-
-                  <p className="mt-1 text-xs text-[#777777]">
-                    {formatPrice(bike.price)} / jam
-                  </p>
-                </div>
-              </div>
-
-              <div className="space-y-3 border-b border-[#EEEEEE] py-4 text-sm">
-
-                <div className="flex items-start justify-between gap-3">
-                  <span className="text-[#888888]">Tanggal</span>
+              <div className="space-y-3 border-b border-[#EEEEEE] pb-4 text-sm">
+                <div className="flex justify-between gap-3">
+                  <span className="text-[#888888]">Tanggal mulai</span>
                   <span className="text-right font-semibold text-[#222222]">
                     {formattedDate}
                   </span>
                 </div>
 
-                <div className="flex items-start justify-between gap-3">
-                  <span className="text-[#888888]">Jam penyewaan</span>
-                  <span className="text-right font-semibold text-[#222222]">
+                <div className="flex justify-between gap-3">
+                  <span className="text-[#888888]">Waktu</span>
+                  <span className="font-semibold text-[#222222]">
                     {startTime} – {endTime}
                   </span>
                 </div>
 
-                <div className="flex items-start justify-between gap-3">
+                <div className="flex justify-between gap-3">
                   <span className="text-[#888888]">Durasi</span>
                   <span className="font-semibold text-[#222222]">
-                    {selectedSlots.length} jam
+                    {formatDuration(durationHours)}
                   </span>
                 </div>
 
-                <div className="flex items-start justify-between gap-3">
+                <div className="flex justify-between gap-3">
+                  <span className="text-[#888888]">Jumlah sepeda</span>
+                  <span className="font-semibold text-[#222222]">
+                    {totalQuantity} unit
+                  </span>
+                </div>
+              </div>
+
+              <div className="space-y-3 border-b border-[#EEEEEE] py-4 text-sm">
+                <div className="flex justify-between gap-3">
                   <span className="text-[#888888]">Nama pelanggan</span>
                   <span className="max-w-[60%] text-right font-semibold text-[#222222]">
                     {customerName}
                   </span>
                 </div>
 
-                <div className="flex items-start justify-between gap-3">
+                <div className="flex justify-between gap-3">
                   <span className="text-[#888888]">Nomor telepon</span>
                   <span className="text-right font-semibold text-[#222222]">
                     {customerPhone}
@@ -588,91 +725,82 @@ function Booking() {
                 </div>
 
                 {customerEmail && (
-                  <div className="flex items-start justify-between gap-3">
+                  <div className="flex justify-between gap-3">
                     <span className="text-[#888888]">Email</span>
                     <span className="max-w-[60%] break-all text-right font-semibold text-[#222222]">
                       {customerEmail}
                     </span>
                   </div>
                 )}
-
               </div>
 
-              {/* TOTAL PEMBAYARAN */}
               <div className="space-y-3 pt-4 text-sm">
-
                 <div className="flex justify-between gap-3">
-                  <span className="text-[#777777]">Total biaya sewa</span>
+                  <span className="text-[#777777]">Perkiraan total</span>
                   <span className="font-semibold text-[#222222]">
-                    {formatPrice(totalPrice)}
+                    {formatPrice(estimatedTotal)}
                   </span>
                 </div>
 
                 <div className="flex justify-between gap-3">
-                  <span className="text-[#777777]">
-                    Uang muka ({dpPercentage}%)
-                  </span>
+                  <span className="text-[#777777]">Perkiraan DP 50%</span>
                   <span className="font-bold text-[#111111]">
-                    {formatPrice(dpAmount)}
+                    {formatPrice(estimatedDp)}
                   </span>
                 </div>
-
-                <div className="flex justify-between gap-3">
-                  <span className="text-[#777777]">Sisa pembayaran</span>
-                  <span className="font-semibold text-[#222222]">
-                    {formatPrice(remainingPayment)}
-                  </span>
-                </div>
-
               </div>
 
               <div className="mt-4 rounded-lg bg-[#111111] p-4 text-white">
                 <p className="text-xs text-white/60">
-                  Pembayaran awal yang harus dilakukan
+                  Perkiraan DP
                 </p>
 
                 <p className="mt-1 text-2xl font-bold">
-                  {formatPrice(dpAmount)}
+                  {formatPrice(estimatedDp)}
                 </p>
               </div>
-
             </div>
 
-            {/* INFORMASI */}
             <div className="mt-4 flex gap-3 rounded-lg bg-[#F2F2F2] p-3">
               <ShieldCheck size={19} className="shrink-0 text-[#444444]" />
 
               <p className="text-xs leading-5 text-[#666666]">
-                Setelah dikonfirmasi, kamu akan diarahkan ke halaman pembayaran untuk membayar uang muka sebesar 30% melalui QRIS.
+                Setelah dikonfirmasi, pesanan akan disimpan ke database dengan status menunggu pembayaran. Silakan lanjutkan pembayaran DP melalui halaman berikutnya.
               </p>
             </div>
 
-            {/* TOMBOL AKSI */}
             <div className="mt-6 space-y-3">
-
               <button
                 type="button"
+                disabled={submitting}
                 onClick={handleConfirmBooking}
-                className="flex w-full items-center justify-center gap-2 rounded-full bg-[#111111] px-6 py-4 text-sm font-bold text-white transition hover:bg-[#333333]"
+                className="flex w-full items-center justify-center gap-2 rounded-full bg-[#111111] px-6 py-4 text-sm font-bold text-white transition hover:bg-[#333333] disabled:cursor-not-allowed disabled:opacity-60"
               >
-                Ya, Konfirmasi Pesanan
-                <ArrowRight size={18} />
+                {submitting ? (
+                  <>
+                    <RefreshCw size={17} className="animate-spin" />
+                    Menyimpan Pesanan...
+                  </>
+                ) : (
+                  <>
+                    Ya, Konfirmasi Pesanan
+                    <ArrowRight size={18} />
+                  </>
+                )}
               </button>
 
               <button
                 type="button"
+                disabled={submitting}
                 onClick={() => setShowConfirmation(false)}
-                className="w-full rounded-full border border-[#DDDDDD] px-6 py-3.5 text-sm font-bold text-[#333333] transition hover:bg-[#F5F5F5]"
+                className="w-full rounded-full border border-[#DDDDDD] px-6 py-3.5 text-sm font-bold text-[#333333] transition hover:bg-[#F5F5F5] disabled:opacity-40"
               >
                 Periksa Kembali
               </button>
-
             </div>
-
           </div>
         </div>
       )}
-
     </main>
   )
 }

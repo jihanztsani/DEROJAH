@@ -86,7 +86,7 @@ function Payment() {
     bikePrice * totalHours
   )
 
-  const dpPercentage = Number(booking.dpPercentage || 30)
+  const dpPercentage = Number(booking.dpPercentage || 50)
 
   const dpAmount = Number(
     booking.dpAmount ?? Math.ceil(totalPrice * dpPercentage / 100)

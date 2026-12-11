@@ -17,24 +17,27 @@ import Bookings from './pages/admin/Bookings'
 
 function App() {
   return (
-    <BrowserRouter>
-      <Routes>
-        {/* CUSTOMER WEBSITE */}
-        <Route path="/" element={<Home />} />
-        <Route path="/bikes" element={<Bikes />} />
-        <Route path="/bikes/:slug" element={<BikeDetail />} />
-        <Route path="/booking" element={<Booking />} />
-        <Route path="/payment" element={<Payment />} />
-        <Route path="/track-booking" element={<TrackBooking />} />
+    <>
 
-        {/* ADMIN DASHBOARD */}
-        <Route path="/admin" element={<AdminLayout />}>
-          <Route index element={<Dashboard />} />
-          <Route path="bookings" element={<Bookings />} />
-          <Route path="bikes" element={<BikeManagement />} />
-        </Route>
-      </Routes>
-    </BrowserRouter>
+      <BrowserRouter>
+        <Routes>
+          {/* CUSTOMER WEBSITE */}
+          <Route path="/" element={<Home />} />
+          <Route path="/bikes" element={<Bikes />} />
+          <Route path="/bikes/:slug" element={<BikeDetail />} />
+          <Route path="/booking" element={<Booking />} />
+          <Route path="/payment" element={<Payment />} />
+          <Route path="/track-booking" element={<TrackBooking />} />
+
+          {/* ADMIN DASHBOARD */}
+          <Route path="/admin" element={<AdminLayout />}>
+            <Route index element={<Dashboard />} />
+            <Route path="bookings" element={<Bookings />} />
+            <Route path="bikes" element={<BikeManagement />} />
+          </Route>
+        </Routes>
+      </BrowserRouter>
+    </>
   )
 }
 
