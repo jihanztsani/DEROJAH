@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import { ArrowUpRight, Search } from 'lucide-react'
 
 import Navbar from '../../components/layout/Navbar'
-import BikeSection from '../../components/bikes/BikeSection'
+import Catalog from '../../components/bikes/Catalog'
 import HowItWorks from '../../components/common/HowItWorks'
 import AboutSection from '../../components/common/AboutSection'
 import Footer from '../../components/common/Footer'
@@ -50,7 +50,7 @@ function Home() {
 
           {/* PETUNJUK GULIR */}
           <a
-            href="#bikes"
+            href="#catalog"
             className="mt-20 flex flex-col items-center gap-3 text-[10px] font-semibold tracking-[0.3em] text-white/80 transition hover:text-white"
           >
             JELAJAHI DEROJAH
@@ -59,8 +59,8 @@ function Home() {
         </div>
       </section>
 
-      {/* PILIHAN SEPEDA */}
-      <BikeSection />
+      {/* KATALOG SEPEDA DARI SUPABASE */}
+      <Catalog />
 
       {/* LACAK PESANAN */}
       <section className="bg-[#111111] px-6 py-16 md:px-10 md:py-20">

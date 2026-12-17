@@ -29,14 +29,7 @@ const getEndDateTime = (date, startTime, durationHours) => {
   const [year, month, day] = date.split('-').map(Number)
   const [hour, minute] = startTime.split(':').map(Number)
 
-  const endDate = new Date(
-    year,
-    month - 1,
-    day,
-    hour,
-    minute,
-  )
-
+  const endDate = new Date(year, month - 1, day, hour, minute)
   endDate.setHours(endDate.getHours() + Number(durationHours))
 
   return endDate
@@ -50,10 +43,23 @@ const formatDate = (date) =>
     year: 'numeric',
   })
 
+const formatDateKey = (date) => {
+  const year = date.getFullYear()
+  const month = String(date.getMonth() + 1).padStart(2, '0')
+  const day = String(date.getDate()).padStart(2, '0')
+
+  return `${year}-${month}-${day}`
+}
+
 const formatTime = (date) =>
   `${String(date.getHours()).padStart(2, '0')}:${String(
     date.getMinutes(),
   ).padStart(2, '0')}`
+
+const getDayType = (date) => {
+  const day = new Date(`${date}T00:00:00`).getDay()
+  return day === 0 || day === 6 ? 'weekend' : 'weekday'
+}
 
 function Booking() {
   const location = useLocation()
@@ -67,6 +73,7 @@ function Booking() {
 
   const [showConfirmation, setShowConfirmation] = useState(false)
   const [submitting, setSubmitting] = useState(false)
+  const [submissionLocked, setSubmissionLocked] = useState(false)
   const [submitError, setSubmitError] = useState('')
 
   const items = booking?.items || []
@@ -81,8 +88,11 @@ function Booking() {
     items.every(
       (item) =>
         item.bike_id &&
-        Number(item.quantity) > 0,
-    )
+        item.name &&
+        item.slug &&
+        Number(item.quantity) === 1,
+    ) &&
+    new Set(items.map((item) => item.bike_id)).size === items.length
 
   if (!isValidBooking) {
     return (
@@ -113,8 +123,9 @@ function Booking() {
     date,
     startTime,
     durationHours,
-    dayType,
   } = booking
+
+  const dayType = getDayType(date)
 
   const endDateTime = getEndDateTime(
     date,
@@ -132,31 +143,45 @@ function Booking() {
   })
 
   const formattedEndDate = formatDate(endDateTime)
-
   const endTime = formatTime(endDateTime)
 
-  const totalQuantity = items.reduce(
-    (total, item) =>
-      total + Number(item.quantity || 0),
-    0,
-  )
+  const totalQuantity = items.length
 
-  // unit_price sekarang adalah tarif untuk satu unit
-  // berdasarkan durasi yang dipilih, bukan harga per jam.
-  const estimatedTotal = items.reduce(
-    (total, item) =>
-      total +
-      Number(item.unit_price || 0) *
-      Number(item.quantity || 0),
-    0,
-  )
+  // Estimasi harga dari halaman pemilihan sepeda.
+  // Harga final tetap dihitung oleh Supabase.
+  const packagePrice = Number(booking.packagePrice)
 
-  const estimatedDp = Math.ceil(estimatedTotal * 0.5)
+  const estimatedUnitPrice =
+    Number.isFinite(packagePrice) && packagePrice >= 0
+      ? packagePrice
+      : null
+
+  const estimatedTotal =
+    estimatedUnitPrice !== null
+      ? estimatedUnitPrice * totalQuantity
+      : items.reduce((total, item) => {
+          const itemPrice = Number(
+            item.subtotal ?? item.unit_price ?? 0,
+          )
+
+          return total + (
+            Number.isFinite(itemPrice) ? itemPrice : 0
+          )
+        }, 0)
+
+  const estimatedDp = Math.round(estimatedTotal * 0.5)
   const estimatedRemaining = estimatedTotal - estimatedDp
 
   const handleSubmit = (event) => {
     event.preventDefault()
     setSubmitError('')
+
+    if (submissionLocked) {
+      setSubmitError(
+        'Status pengiriman pesanan sebelumnya belum dapat dipastikan. Jangan membuat pesanan baru sebelum menghubungi admin.',
+      )
+      return
+    }
 
     if (!customerName.trim()) {
       setSubmitError('Nama pelanggan wajib diisi.')
@@ -181,18 +206,22 @@ function Booking() {
     setShowConfirmation(true)
   }
 
-  // Membuat transaksi asli melalui Supabase.
+  // Membuat transaksi melalui RPC Supabase.
   const handleConfirmBooking = async () => {
-    if (submitting) return
+    if (submitting || submissionLocked) return
 
     setSubmitting(true)
     setSubmitError('')
 
+    let rpcRequestSent = false
+
     try {
       const rpcItems = items.map((item) => ({
         bike_id: item.bike_id,
-        quantity: Number(item.quantity),
+        quantity: 1,
       }))
+
+      rpcRequestSent = true
 
       const { data, error } = await supabase.rpc(
         'create_booking',
@@ -208,47 +237,80 @@ function Booking() {
       )
 
       if (error) {
-        throw error
+        const errorMessage =
+          error.message || 'Gagal membuat pesanan.'
+
+        const isNetworkError =
+          error.name === 'TypeError' ||
+          /fetch|network|timeout|timed out|connection/i.test(
+            errorMessage,
+          )
+
+        if (isNetworkError) {
+          setSubmissionLocked(true)
+          setSubmitError(
+            'Koneksi terputus saat mengirim pesanan. Status transaksi belum dapat dipastikan. Jangan mengirim ulang pesanan. Silakan hubungi admin untuk memeriksa transaksi.',
+          )
+        } else {
+          setSubmitError(errorMessage)
+        }
+
+        setShowConfirmation(false)
+        return
       }
 
-      if (!data || data.success !== true) {
-        throw new Error(
-          data?.message || 'Pesanan tidak berhasil dibuat.',
+      // Jika respons tidak sesuai, jangan langsung membuat transaksi baru.
+      if (
+        !data ||
+        data.success !== true ||
+        !data.booking_id ||
+        !data.booking_code
+      ) {
+        setSubmissionLocked(true)
+        setSubmitError(
+          'Respons pembuatan pesanan tidak lengkap. Pesanan mungkin sudah tersimpan. Jangan mencoba membuat pesanan baru sebelum statusnya diperiksa oleh admin.',
         )
+        setShowConfirmation(false)
+        return
       }
 
+      // Nilai final diambil dari database.
       const databaseTotal = Number(data.total_price)
       const databaseDp = Number(data.dp_amount)
       const databaseRemaining = Number(data.remaining_payment)
 
-      if (
-        !Number.isFinite(databaseTotal) ||
-        !Number.isFinite(databaseDp) ||
-        !Number.isFinite(databaseRemaining)
-      ) {
-        throw new Error(
-          'Database mengembalikan rincian pembayaran yang tidak valid.',
+      const validPaymentValues =
+        Number.isFinite(databaseTotal) &&
+        Number.isFinite(databaseDp) &&
+        Number.isFinite(databaseRemaining) &&
+        databaseTotal > 0 &&
+        databaseDp >= 0 &&
+        databaseRemaining >= 0 &&
+        Math.abs(
+          databaseTotal - databaseDp - databaseRemaining,
+        ) < 0.01
+
+      if (!validPaymentValues) {
+        setSubmissionLocked(true)
+        setSubmitError(
+          'Pesanan sudah diterima database, tetapi rincian pembayarannya tidak valid. Jangan membuat pesanan baru. Silakan hubungi admin.',
         )
+        setShowConfirmation(false)
+        return
       }
 
-      // Semua kategori menggunakan tarif yang sama.
-      // Ambil harga per unit berdasarkan total transaksi database.
-      const databaseUnitPrice =
-        totalQuantity > 0
-          ? databaseTotal / totalQuantity
-          : 0
+      // Setiap sepeda menggunakan harga paket yang sama.
+      const databaseUnitPrice = databaseTotal / items.length
 
       const confirmedItems = items.map((item) => ({
         bike_id: item.bike_id,
         slug: item.slug,
         name: item.name,
-        quantity: Number(item.quantity),
+        quantity: 1,
         unit_price: databaseUnitPrice,
-        subtotal:
-          databaseUnitPrice * Number(item.quantity),
+        subtotal: databaseUnitPrice,
       }))
 
-      // Nilai pembayaran final sepenuhnya berasal dari database.
       const confirmedBooking = {
         bookingId: data.booking_id,
         bookingCode: data.booking_code,
@@ -260,9 +322,13 @@ function Booking() {
         date,
         startTime,
         endTime,
-        endDate: endDateTime.toISOString().slice(0, 10),
+        endDate: formatDateKey(endDateTime),
         durationHours: Number(durationHours),
         dayType,
+
+        packagePrice: Number(
+          data.package_price ?? databaseUnitPrice,
+        ),
 
         items: confirmedItems,
 
@@ -275,6 +341,7 @@ function Booking() {
         paymentStatus: 'pending',
       }
 
+      // Booking berhasil dibuat. Lanjutkan ke halaman pembayaran.
       navigate('/payment', {
         replace: true,
         state: confirmedBooking,
@@ -282,10 +349,19 @@ function Booking() {
     } catch (error) {
       console.error('Gagal membuat pemesanan:', error)
 
-      setSubmitError(
-        error.message ||
-        'Terjadi kesalahan saat membuat pemesanan. Silakan coba kembali.',
-      )
+      // Jika permintaan sudah dikirim tetapi respons tidak jelas,
+      // kunci pengiriman agar tidak terjadi percobaan duplikat.
+      if (rpcRequestSent) {
+        setSubmissionLocked(true)
+        setSubmitError(
+          'Terjadi gangguan setelah pesanan dikirim. Status transaksi belum dapat dipastikan. Jangan membuat pesanan baru sebelum menghubungi admin.',
+        )
+      } else {
+        setSubmitError(
+          error.message ||
+            'Terjadi kesalahan saat mempersiapkan pesanan.',
+        )
+      }
 
       setShowConfirmation(false)
     } finally {
@@ -382,7 +458,8 @@ function Booking() {
                     placeholder="Masukkan nama lengkap"
                     required
                     maxLength={150}
-                    className="w-full rounded-lg border border-[#DDDDDD] bg-white py-3.5 pl-11 pr-4 text-sm text-[#111111] outline-none transition placeholder:text-[#AAAAAA] focus:border-[#111111] focus:ring-1 focus:ring-[#111111]"
+                    disabled={submitting || submissionLocked}
+                    className="w-full rounded-lg border border-[#DDDDDD] bg-white py-3.5 pl-11 pr-4 text-sm text-[#111111] outline-none transition placeholder:text-[#AAAAAA] focus:border-[#111111] focus:ring-1 focus:ring-[#111111] disabled:bg-[#EEEEEE]"
                   />
                 </div>
               </div>
@@ -412,7 +489,8 @@ function Booking() {
                     placeholder="Contoh: 081234567890"
                     required
                     maxLength={20}
-                    className="w-full rounded-lg border border-[#DDDDDD] bg-white py-3.5 pl-11 pr-4 text-sm text-[#111111] outline-none transition placeholder:text-[#AAAAAA] focus:border-[#111111] focus:ring-1 focus:ring-[#111111]"
+                    disabled={submitting || submissionLocked}
+                    className="w-full rounded-lg border border-[#DDDDDD] bg-white py-3.5 pl-11 pr-4 text-sm text-[#111111] outline-none transition placeholder:text-[#AAAAAA] focus:border-[#111111] focus:ring-1 focus:ring-[#111111] disabled:bg-[#EEEEEE]"
                   />
                 </div>
 
@@ -445,20 +523,22 @@ function Booking() {
                     }
                     placeholder="Masukkan alamat email"
                     maxLength={254}
-                    className="w-full rounded-lg border border-[#DDDDDD] bg-white py-3.5 pl-11 pr-4 text-sm text-[#111111] outline-none transition placeholder:text-[#AAAAAA] focus:border-[#111111] focus:ring-1 focus:ring-[#111111]"
+                    disabled={submitting || submissionLocked}
+                    className="w-full rounded-lg border border-[#DDDDDD] bg-white py-3.5 pl-11 pr-4 text-sm text-[#111111] outline-none transition placeholder:text-[#AAAAAA] focus:border-[#111111] focus:ring-1 focus:ring-[#111111] disabled:bg-[#EEEEEE]"
                   />
                 </div>
               </div>
 
               {submitError && (
-                <p className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">
+                <p className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm leading-6 text-red-700">
                   {submitError}
                 </p>
               )}
 
               <button
                 type="submit"
-                className="flex w-full items-center justify-center gap-3 rounded-full bg-[#111111] px-7 py-4 text-sm font-bold text-white transition hover:bg-[#333333]"
+                disabled={submitting || submissionLocked}
+                className="flex w-full items-center justify-center gap-3 rounded-full bg-[#111111] px-7 py-4 text-sm font-bold text-white transition hover:bg-[#333333] disabled:cursor-not-allowed disabled:opacity-50"
               >
                 Periksa Pemesanan
                 <ArrowRight size={18} />
@@ -493,18 +573,21 @@ function Booking() {
                       </h3>
 
                       <p className="mt-1 text-xs text-[#888888]">
-                        {item.quantity} unit × {formatDuration(durationHours)}
+                        1 sepeda · {formatDuration(durationHours)}
                       </p>
 
                       <p className="mt-1 text-xs text-[#888888]">
-                        {formatPrice(item.unit_price)} / unit
+                        {formatPrice(
+                          estimatedUnitPrice ??
+                          Number(item.subtotal ?? item.unit_price ?? 0),
+                        )} / sepeda
                       </p>
                     </div>
 
                     <p className="shrink-0 text-sm font-semibold text-[#222222]">
                       {formatPrice(
-                        Number(item.unit_price) *
-                        Number(item.quantity),
+                        estimatedUnitPrice ??
+                        Number(item.subtotal ?? item.unit_price ?? 0),
                       )}
                     </p>
                   </div>
@@ -540,7 +623,7 @@ function Booking() {
                     </p>
 
                     <p className="mt-1 text-xs text-[#888888]">
-                      {formatDuration(durationHours)} · {totalQuantity} unit sepeda
+                      {formatDuration(durationHours)} · {totalQuantity} sepeda
                     </p>
                   </div>
                 </div>
@@ -626,7 +709,7 @@ function Booking() {
                 <ShieldCheck size={19} className="shrink-0 text-[#444444]" />
 
                 <p className="text-xs leading-5 text-[#666666]">
-                  Harga dan ketersediaan akhir akan divalidasi kembali oleh database saat pesanan dibuat.
+                  Harga dan ketersediaan akhir divalidasi oleh database saat pesanan dibuat.
                 </p>
               </div>
             </div>
@@ -704,7 +787,7 @@ function Booking() {
                 <div className="flex justify-between gap-3">
                   <span className="text-[#888888]">Jumlah sepeda</span>
                   <span className="font-semibold text-[#222222]">
-                    {totalQuantity} unit
+                    {totalQuantity} sepeda
                   </span>
                 </div>
               </div>
@@ -772,7 +855,7 @@ function Booking() {
             <div className="mt-6 space-y-3">
               <button
                 type="button"
-                disabled={submitting}
+                disabled={submitting || submissionLocked}
                 onClick={handleConfirmBooking}
                 className="flex w-full items-center justify-center gap-2 rounded-full bg-[#111111] px-6 py-4 text-sm font-bold text-white transition hover:bg-[#333333] disabled:cursor-not-allowed disabled:opacity-60"
               >

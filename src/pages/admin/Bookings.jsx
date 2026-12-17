@@ -1,5 +1,5 @@
 
-import { useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import {
   Search,
   Eye,
@@ -15,164 +15,103 @@ import {
   ChevronDown,
   Receipt,
   CircleDollarSign,
+  LoaderCircle,
+  AlertCircle,
 } from 'lucide-react'
-
-const initialBookings = [
-  {
-    id: 'DRJ-001',
-    customer: 'Andi Saputra',
-    phone: '0812-3456-7890',
-    email: 'andi@gmail.com',
-    bike: 'Mountain Explorer',
-    date: '26 Nov 2026',
-    startTime: '08:00',
-    endTime: '11:00',
-    duration: '3 jam',
-    total: 100000,
-    status: 'Confirmed',
-    payments: [
-      {
-        id: 1,
-        type: 'DP',
-        method: 'Transfer',
-        amount: 30000,
-        date: '26 Nov 2026, 07:30',
-        status: 'Verified',
-      },
-    ],
-  },
-  {
-    id: 'DRJ-002',
-    customer: 'Budi Santoso',
-    phone: '0813-4567-8901',
-    email: 'budi@gmail.com',
-    bike: 'City Cruiser',
-    date: '26 Nov 2026',
-    startTime: '13:00',
-    endTime: '16:00',
-    duration: '3 jam',
-    total: 75000,
-    status: 'Pending',
-    payments: [
-      {
-        id: 1,
-        type: 'DP',
-        method: 'Transfer',
-        amount: 25000,
-        date: '26 Nov 2026, 09:15',
-        status: 'Pending',
-      },
-    ],
-  },
-  {
-    id: 'DRJ-003',
-    customer: 'Citra Amelia',
-    phone: '0821-5678-9012',
-    email: 'citra@gmail.com',
-    bike: 'Road Performance',
-    date: '27 Nov 2026',
-    startTime: '09:00',
-    endTime: '12:00',
-    duration: '3 jam',
-    total: 120000,
-    status: 'Confirmed',
-    payments: [
-      {
-        id: 1,
-        type: 'DP',
-        method: 'Transfer',
-        amount: 36000,
-        date: '26 Nov 2026, 10:00',
-        status: 'Verified',
-      },
-    ],
-  },
-  {
-    id: 'DRJ-004',
-    customer: 'Dimas Pratama',
-    phone: '0852-6789-0123',
-    email: 'dimas@gmail.com',
-    bike: 'Mountain Explorer',
-    date: '25 Nov 2026',
-    startTime: '14:00',
-    endTime: '17:00',
-    duration: '3 jam',
-    total: 90000,
-    status: 'Completed',
-    payments: [
-      {
-        id: 1,
-        type: 'DP',
-        method: 'Transfer',
-        amount: 30000,
-        date: '24 Nov 2026, 15:00',
-        status: 'Verified',
-      },
-      {
-        id: 2,
-        type: 'Pelunasan',
-        method: 'Cash',
-        amount: 60000,
-        date: '25 Nov 2026, 17:00',
-        status: 'Verified',
-      },
-    ],
-  },
-  {
-    id: 'DRJ-005',
-    customer: 'Nadia Putri',
-    phone: '0819-7890-1234',
-    email: 'nadia@gmail.com',
-    bike: 'City Cruiser',
-    date: '28 Nov 2026',
-    startTime: '10:00',
-    endTime: '12:00',
-    duration: '2 jam',
-    total: 50000,
-    status: 'Confirmed',
-    payments: [
-      {
-        id: 1,
-        type: 'DP',
-        method: 'Transfer',
-        amount: 15000,
-        date: '26 Nov 2026, 11:00',
-        status: 'Verified',
-      },
-    ],
-  },
-]
+import { supabase } from '../../lib/supabase'
 
 const formatRupiah = (value) =>
   new Intl.NumberFormat('id-ID', {
     style: 'currency',
     currency: 'IDR',
     maximumFractionDigits: 0,
-  }).format(value)
+  }).format(Number(value) || 0)
 
-const getPaidAmount = (booking) =>
-  booking.payments
-    .filter((payment) => payment.status === 'Verified')
-    .reduce((total, payment) => total + payment.amount, 0)
+const toLocalDateString = (date) => {
+  const year = date.getFullYear()
+  const month = String(date.getMonth() + 1).padStart(2, '0')
+  const day = String(date.getDate()).padStart(2, '0')
 
-const getRemainingAmount = (booking) =>
-  Math.max(booking.total - getPaidAmount(booking), 0)
+  return `${year}-${month}-${day}`
+}
+
+const getWeekRange = () => {
+  const today = new Date()
+  const day = today.getDay()
+  const diff = day === 0 ? -6 : 1 - day
+
+  const monday = new Date(today)
+  monday.setDate(today.getDate() + diff)
+  monday.setHours(0, 0, 0, 0)
+
+  const sunday = new Date(monday)
+  sunday.setDate(monday.getDate() + 6)
+  sunday.setHours(23, 59, 59, 999)
+
+  return {
+    start: toLocalDateString(monday),
+    end: toLocalDateString(sunday),
+  }
+}
+
+const formatDate = (value) => {
+  if (!value) return '-'
+
+  const [year, month, day] = value.split('-').map(Number)
+  const date = new Date(year, month - 1, day)
+
+  return date.toLocaleDateString('id-ID', {
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+  })
+}
+
+const formatTime = (value) => {
+  if (!value) return '-'
+  return String(value).slice(0, 5)
+}
+
+const getEndTime = (startTime, duration) => {
+  if (!startTime || !duration) return '-'
+
+  const [hours, minutes] = startTime.split(':').map(Number)
+  const date = new Date()
+
+  date.setHours(hours, minutes, 0, 0)
+  date.setMinutes(date.getMinutes() + Number(duration) * 60)
+
+  return date.toLocaleTimeString('id-ID', {
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+  })
+}
 
 const statusLabels = {
-  Pending: 'Menunggu',
-  Confirmed: 'Dikonfirmasi',
-  Completed: 'Selesai',
-  Cancelled: 'Dibatalkan',
-  Verified: 'Terverifikasi',
+  pending: 'Menunggu',
+  confirmed: 'Dikonfirmasi',
+  ongoing: 'Sedang Berlangsung',
+  completed: 'Selesai',
+  cancelled: 'Dibatalkan',
+  verified: 'Terverifikasi',
+  rejected: 'Ditolak',
+}
+
+const paymentMethodLabels = {
+  cash: 'Tunai',
+  transfer: 'Transfer Bank',
 }
 
 function StatusBadge({ status }) {
   const styles = {
-    Pending: 'bg-[#F5F5F5] text-[#777777] border-[#E5E5E5]',
-    Confirmed: 'bg-[#E5E5E5] text-[#222222] border-[#D5D5D5]',
-    Completed: 'bg-[#DADADA] text-[#222222] border-[#CCCCCC]',
-    Cancelled: 'bg-white text-[#888888] border-[#E5E5E5]',
-    Verified: 'bg-[#E5E5E5] text-[#222222] border-[#D5D5D5]',
+    pending: 'bg-[#F5F5F5] text-[#777777] border-[#E5E5E5]',
+    confirmed: 'bg-[#E5E5E5] text-[#222222] border-[#D5D5D5]',
+    ongoing: 'bg-[#EAEAEA] text-[#222222] border-[#D5D5D5]',
+    completed: 'bg-[#DADADA] text-[#222222] border-[#CCCCCC]',
+    cancelled: 'bg-white text-[#888888] border-[#E5E5E5]',
+    verified: 'bg-[#E5E5E5] text-[#222222] border-[#D5D5D5]',
+    rejected: 'bg-white text-red-600 border-red-200',
   }
 
   return (
@@ -182,116 +121,430 @@ function StatusBadge({ status }) {
         'border-[#E5E5E5] bg-[#F5F5F5] text-[#666666]'
       }`}
     >
-      {statusLabels[status] || status}
+      {statusLabels[status] || status || '-'}
     </span>
   )
 }
 
 function Bookings() {
-  const [bookings, setBookings] = useState(initialBookings)
+  const [bookings, setBookings] = useState([])
   const [search, setSearch] = useState('')
-  const [filterStatus, setFilterStatus] = useState('All')
+  const [filterStatus, setFilterStatus] = useState('all')
+  const [dateFilter, setDateFilter] = useState('today')
+
   const [selectedBooking, setSelectedBooking] = useState(null)
-  const [paymentMethod, setPaymentMethod] = useState('Cash')
+
+  const [paymentMethod, setPaymentMethod] = useState('cash')
   const [paymentAmount, setPaymentAmount] = useState('')
   const [paymentNote, setPaymentNote] = useState('')
   const [showPaymentForm, setShowPaymentForm] = useState(false)
 
+  const [loading, setLoading] = useState(true)
+  const [saving, setSaving] = useState(false)
+  const [pageError, setPageError] = useState('')
+  const [actionError, setActionError] = useState('')
+
+  // Mengambil data asli dari Supabase
+  const fetchBookings = useCallback(async () => {
+    setLoading(true)
+    setPageError('')
+
+    const { data, error } = await supabase
+      .from('bookings')
+      .select(`
+        id,
+        booking_code,
+        customer_id,
+        rental_date,
+        start_time,
+        duration_hours,
+        status,
+        notes,
+        created_at,
+        total_price,
+        dp_amount,
+        remaining_payment,
+        customers (
+          id,
+          full_name,
+          phone,
+          email
+        ),
+        booking_items (
+          id,
+          quantity,
+          unit_price,
+          bikes (
+            id,
+            name
+          )
+        ),
+        payments (
+          id,
+          payment_type,
+          method,
+          amount,
+          status,
+          proof_url,
+          verified_by,
+          verified_at,
+          created_at
+        )
+      `)
+      .order('rental_date', { ascending: false })
+      .order('start_time', { ascending: true })
+
+    if (error) {
+      setPageError(error.message)
+      setBookings([])
+      setLoading(false)
+      return
+    }
+
+    const formattedBookings = (data || []).map((booking) => ({
+      ...booking,
+      customer: booking.customers?.full_name || '-',
+      phone: booking.customers?.phone || '-',
+      email: booking.customers?.email || '-',
+
+      bikes: (booking.booking_items || []).map((item) => ({
+        id: item.id,
+        name: item.bikes?.name || 'Sepeda tidak ditemukan',
+        quantity: Number(item.quantity) || 0,
+        unit_price: Number(item.unit_price) || 0,
+      })),
+
+      payments: (booking.payments || []).sort(
+        (a, b) =>
+          new Date(a.created_at || 0) -
+          new Date(b.created_at || 0)
+      ),
+
+      total: Number(booking.total_price) || 0,
+    }))
+
+    setBookings(formattedBookings)
+    setLoading(false)
+  }, [])
+
+  useEffect(() => {
+    fetchBookings()
+  }, [fetchBookings])
+
+  // Menghitung pembayaran yang sudah diverifikasi
+  const getPaidAmount = (booking) =>
+    (booking.payments || [])
+      .filter((payment) => payment.status === 'verified')
+      .reduce(
+        (total, payment) => total + Number(payment.amount || 0),
+        0
+      )
+
+  // Menghitung sisa pembayaran
+  const getRemainingAmount = (booking) =>
+    Math.max(booking.total - getPaidAmount(booking), 0)
+
+  // Filter tanggal
+  const filteredByDate = useMemo(() => {
+    const today = toLocalDateString(new Date())
+    const week = getWeekRange()
+
+    return bookings.filter((booking) => {
+      const rentalDate = booking.rental_date
+
+      if (dateFilter === 'today') {
+        return rentalDate === today
+      }
+
+      if (dateFilter === 'week') {
+        return rentalDate >= week.start && rentalDate <= week.end
+      }
+
+      return true
+    })
+  }, [bookings, dateFilter])
+
+  // Filter pencarian dan status
+  const filteredBookings = useMemo(() => {
+    const keyword = search.toLowerCase().trim()
+
+    return filteredByDate.filter((booking) => {
+      const bikeNames = booking.bikes
+        .map((bike) => bike.name)
+        .join(' ')
+        .toLowerCase()
+
+      const matchesSearch =
+        (booking.booking_code || '').toLowerCase().includes(keyword) ||
+        booking.customer.toLowerCase().includes(keyword) ||
+        booking.phone.toLowerCase().includes(keyword) ||
+        bikeNames.includes(keyword)
+
+      const matchesStatus =
+        filterStatus === 'all' ||
+        booking.status === filterStatus
+
+      return matchesSearch && matchesStatus
+    })
+  }, [filteredByDate, search, filterStatus])
+
+  // Statistik mengikuti filter tanggal
   const stats = useMemo(
     () => ({
-      total: bookings.length,
-      pending: bookings.filter((b) => b.status === 'Pending').length,
-      confirmed: bookings.filter((b) => b.status === 'Confirmed').length,
-      completed: bookings.filter((b) => b.status === 'Completed').length,
+      total: filteredByDate.length,
+      pending: filteredByDate.filter(
+        (booking) => booking.status === 'pending'
+      ).length,
+      confirmed: filteredByDate.filter(
+        (booking) => booking.status === 'confirmed'
+      ).length,
+      completed: filteredByDate.filter(
+        (booking) => booking.status === 'completed'
+      ).length,
     }),
-    [bookings]
+    [filteredByDate]
   )
 
-  const filteredBookings = bookings.filter((booking) => {
-    const keyword = search.toLowerCase()
-
-    const matchesSearch =
-      booking.id.toLowerCase().includes(keyword) ||
-      booking.customer.toLowerCase().includes(keyword) ||
-      booking.bike.toLowerCase().includes(keyword)
-
-    const matchesStatus =
-      filterStatus === 'All' || booking.status === filterStatus
-
-    return matchesSearch && matchesStatus
-  })
-
+  // Membuka detail
   const openBooking = (booking) => {
     setSelectedBooking(booking)
     setShowPaymentForm(false)
     setPaymentAmount('')
     setPaymentNote('')
-    setPaymentMethod('Cash')
+    setPaymentMethod('cash')
+    setActionError('')
   }
 
-  const updateBooking = (updatedBooking) => {
+  // Memperbarui data lokal setelah perubahan
+  const updateLocalBooking = (bookingId, updates) => {
     setBookings((current) =>
       current.map((booking) =>
-        booking.id === updatedBooking.id ? updatedBooking : booking
+        booking.id === bookingId
+          ? { ...booking, ...updates }
+          : booking
       )
     )
 
-    setSelectedBooking(updatedBooking)
+    setSelectedBooking((current) =>
+      current?.id === bookingId
+        ? { ...current, ...updates }
+        : current
+    )
   }
 
-  const verifyDP = () => {
-    if (!selectedBooking) return
+  // Verifikasi pembayaran DP
+  const verifyDP = async () => {
+    if (!selectedBooking || saving) return
 
-    const updatedBooking = {
-      ...selectedBooking,
-      status: 'Confirmed',
-      payments: selectedBooking.payments.map((payment) =>
-        payment.type === 'DP'
-          ? { ...payment, status: 'Verified' }
-          : payment
-      ),
+    const pendingDP = selectedBooking.payments.filter(
+      (payment) =>
+        payment.payment_type === 'dp' &&
+        payment.status === 'pending'
+    )
+
+    if (pendingDP.length === 0) return
+
+    const confirmed = window.confirm(
+      'Apakah kamu yakin ingin memverifikasi pembayaran DP ini?'
+    )
+
+    if (!confirmed) return
+
+    setSaving(true)
+    setActionError('')
+
+    try {
+      for (const payment of pendingDP) {
+        const { error } = await supabase
+          .from('payments')
+          .update({
+            status: 'verified',
+            verified_at: new Date().toISOString(),
+          })
+          .eq('id', payment.id)
+
+        if (error) throw error
+      }
+
+      const { error: bookingError } = await supabase
+        .from('bookings')
+        .update({ status: 'confirmed' })
+        .eq('id', selectedBooking.id)
+        .eq('status', 'pending')
+
+      if (bookingError) throw bookingError
+
+      await fetchBookings()
+      
+      const { data: refreshed, error: refreshError } = await supabase
+        .from('bookings')
+        .select(`
+          id,
+          booking_code,
+          customer_id,
+          rental_date,
+          start_time,
+          duration_hours,
+          status,
+          notes,
+          created_at,
+          total_price,
+          dp_amount,
+          remaining_payment,
+          customers (id, full_name, phone, email),
+          booking_items (id, quantity, unit_price, bikes (id, name)),
+          payments (id, payment_type, method, amount, status, proof_url, verified_by, verified_at, created_at)
+        `)
+        .eq('id', selectedBooking.id)
+        .single()
+
+      if (refreshError) throw refreshError
+
+      const updatedBooking = {
+        ...refreshed,
+        customer: refreshed.customers?.full_name || '-',
+        phone: refreshed.customers?.phone || '-',
+        email: refreshed.customers?.email || '-',
+        bikes: (refreshed.booking_items || []).map((item) => ({
+          id: item.id,
+          name: item.bikes?.name || 'Sepeda tidak ditemukan',
+          quantity: Number(item.quantity) || 0,
+          unit_price: Number(item.unit_price) || 0,
+        })),
+        payments: (refreshed.payments || []).sort(
+          (a, b) => new Date(a.created_at || 0) - new Date(b.created_at || 0)
+        ),
+        total: Number(refreshed.total_price) || 0,
+      }
+
+      setSelectedBooking(updatedBooking)
+      setBookings((current) =>
+        current.map((booking) =>
+          booking.id === updatedBooking.id
+            ? updatedBooking
+            : booking
+        )
+      )
+    } catch (error) {
+      setActionError(error.message || 'Gagal memverifikasi DP.')
+      await fetchBookings()
+    } finally {
+      setSaving(false)
     }
-
-    updateBooking(updatedBooking)
   }
 
-  const recordPayment = (event) => {
+  // Mencatat pembayaran pelunasan
+  const recordPayment = async (event) => {
     event.preventDefault()
 
-    if (!selectedBooking) return
+    if (!selectedBooking || saving) return
 
     const amount = Number(paymentAmount)
     const remaining = getRemainingAmount(selectedBooking)
 
-    if (!amount || amount <= 0 || amount > remaining) {
-      alert('Nominal pembayaran tidak valid.')
+    if (!Number.isFinite(amount) || amount <= 0 || amount > remaining) {
+      setActionError('Nominal pembayaran tidak valid.')
       return
     }
 
-    const newPayment = {
-      id: Date.now(),
-      type: 'Pelunasan',
-      method: paymentMethod,
-      amount,
-      date: new Date().toLocaleString('id-ID'),
-      status: 'Verified',
-      note: paymentNote,
-    }
+    setSaving(true)
+    setActionError('')
 
-    const updatedBooking = {
-      ...selectedBooking,
-      payments: [...selectedBooking.payments, newPayment],
-    }
+    try {
+      const { error } = await supabase
+        .from('payments')
+        .insert({
+          booking_id: selectedBooking.id,
+          payment_type: 'remaining',
+          method: paymentMethod,
+          amount,
+          status: 'verified',
+          verified_at: new Date().toISOString(),
+        })
 
-    updateBooking(updatedBooking)
-    setShowPaymentForm(false)
-    setPaymentAmount('')
-    setPaymentNote('')
+      if (error) throw error
+
+      // Perbarui sisa pembayaran yang tersimpan di bookings
+      const newRemaining = Math.max(remaining - amount, 0)
+
+      const { error: bookingError } = await supabase
+        .from('bookings')
+        .update({
+          remaining_payment: newRemaining,
+        })
+        .eq('id', selectedBooking.id)
+
+      if (bookingError) throw bookingError
+
+      setShowPaymentForm(false)
+      setPaymentAmount('')
+      setPaymentNote('')
+
+      await fetchBookings()
+
+      const { data: refreshed, error: refreshError } = await supabase
+        .from('bookings')
+        .select(`
+          id,
+          booking_code,
+          customer_id,
+          rental_date,
+          start_time,
+          duration_hours,
+          status,
+          notes,
+          created_at,
+          total_price,
+          dp_amount,
+          remaining_payment,
+          customers (id, full_name, phone, email),
+          booking_items (id, quantity, unit_price, bikes (id, name)),
+          payments (id, payment_type, method, amount, status, proof_url, verified_by, verified_at, created_at)
+        `)
+        .eq('id', selectedBooking.id)
+        .single()
+
+      if (refreshError) throw refreshError
+
+      const updatedBooking = {
+        ...refreshed,
+        customer: refreshed.customers?.full_name || '-',
+        phone: refreshed.customers?.phone || '-',
+        email: refreshed.customers?.email || '-',
+        bikes: (refreshed.booking_items || []).map((item) => ({
+          id: item.id,
+          name: item.bikes?.name || 'Sepeda tidak ditemukan',
+          quantity: Number(item.quantity) || 0,
+          unit_price: Number(item.unit_price) || 0,
+        })),
+        payments: (refreshed.payments || []).sort(
+          (a, b) => new Date(a.created_at || 0) - new Date(b.created_at || 0)
+        ),
+        total: Number(refreshed.total_price) || 0,
+      }
+
+      setSelectedBooking(updatedBooking)
+      setBookings((current) =>
+        current.map((booking) =>
+          booking.id === updatedBooking.id
+            ? updatedBooking
+            : booking
+        )
+      )
+    } catch (error) {
+      setActionError(error.message || 'Gagal menyimpan pembayaran.')
+      await fetchBookings()
+    } finally {
+      setSaving(false)
+    }
   }
 
   const closeModal = () => {
+    if (saving) return
+
     setSelectedBooking(null)
     setShowPaymentForm(false)
+    setActionError('')
   }
 
   const statCards = [
@@ -317,9 +570,16 @@ function Bookings() {
     },
   ]
 
+  const dateFilterLabels = {
+    today: 'Pemesanan Hari Ini',
+    week: 'Pemesanan Minggu Ini',
+    all: 'Semua Pemesanan',
+  }
+
   return (
     <div className="space-y-7 pb-10">
-      {/* Judul Halaman */}
+
+      {/* Judul */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <p className="mb-1 text-xs font-semibold uppercase tracking-[0.18em] text-[#777777]">
@@ -337,11 +597,43 @@ function Bookings() {
 
         <div className="flex items-center gap-2 rounded-xl border border-[#E5E5E5] bg-white px-4 py-2.5 text-sm text-[#555555]">
           <CalendarDays size={16} />
-          <span>November 2026</span>
+          <span>
+            {new Date().toLocaleDateString('id-ID', {
+              day: '2-digit',
+              month: 'long',
+              year: 'numeric',
+            })}
+          </span>
         </div>
       </div>
 
-      {/* Ringkasan */}
+      {/* Filter tanggal */}
+      <div className="flex flex-wrap gap-2">
+        {[
+          { value: 'today', label: 'Hari Ini' },
+          { value: 'week', label: 'Minggu Ini' },
+          { value: 'all', label: 'Semua Pemesanan' },
+        ].map((item) => (
+          <button
+            key={item.value}
+            type="button"
+            onClick={() => setDateFilter(item.value)}
+            className={`rounded-xl border px-4 py-2.5 text-sm font-semibold transition ${
+              dateFilter === item.value
+                ? 'border-[#111111] bg-[#111111] text-white'
+                : 'border-[#E5E5E5] bg-white text-[#555555] hover:border-[#111111]'
+            }`}
+          >
+            {item.label}
+          </button>
+        ))}
+      </div>
+
+      <p className="text-sm font-semibold text-[#333333]">
+        {dateFilterLabels[dateFilter]}
+      </p>
+
+      {/* Statistik */}
       <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
         {statCards.map((stat) => {
           const Icon = stat.icon
@@ -369,7 +661,15 @@ function Bookings() {
         })}
       </div>
 
-      {/* Tabel Penyewaan */}
+      {/* Pesan error */}
+      {pageError && (
+        <div className="flex items-start gap-3 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
+          <AlertCircle size={18} className="mt-0.5 shrink-0" />
+          <p>{pageError}</p>
+        </div>
+      )}
+
+      {/* Tabel */}
       <div className="overflow-hidden rounded-2xl border border-[#E5E5E5] bg-white">
         <div className="flex flex-col gap-4 border-b border-[#EEEEEE] p-4 md:flex-row md:items-center md:justify-between md:p-5">
           <div>
@@ -378,7 +678,7 @@ function Bookings() {
             </h2>
 
             <p className="mt-1 text-xs text-[#888888]">
-              Lihat dan kelola semua pemesanan pelanggan.
+              {filteredBookings.length} pemesanan ditemukan.
             </p>
           </div>
 
@@ -393,7 +693,7 @@ function Bookings() {
                 type="text"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                placeholder="Cari data penyewaan..."
+                placeholder="Cari pemesanan..."
                 className="w-full rounded-xl border border-[#E5E5E5] bg-white py-2.5 pl-9 pr-3 text-sm text-[#111111] outline-none transition placeholder:text-[#AAAAAA] focus:border-[#111111] sm:w-56"
               />
             </div>
@@ -404,11 +704,12 @@ function Bookings() {
                 onChange={(e) => setFilterStatus(e.target.value)}
                 className="w-full appearance-none rounded-xl border border-[#E5E5E5] bg-white py-2.5 pl-3 pr-9 text-sm text-[#333333] outline-none transition focus:border-[#111111] sm:w-44"
               >
-                <option value="All">Semua Status</option>
-                <option value="Pending">Menunggu</option>
-                <option value="Confirmed">Dikonfirmasi</option>
-                <option value="Completed">Selesai</option>
-                <option value="Cancelled">Dibatalkan</option>
+                <option value="all">Semua Status</option>
+                <option value="pending">Menunggu</option>
+                <option value="confirmed">Dikonfirmasi</option>
+                <option value="ongoing">Sedang Berlangsung</option>
+                <option value="completed">Selesai</option>
+                <option value="cancelled">Dibatalkan</option>
               </select>
 
               <ChevronDown
@@ -420,7 +721,7 @@ function Bookings() {
         </div>
 
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[850px] text-left">
+          <table className="w-full min-w-[900px] text-left">
             <thead className="bg-[#F5F5F5]">
               <tr className="text-[11px] font-semibold uppercase tracking-wider text-[#777777]">
                 <th className="px-5 py-4">Kode Penyewaan</th>
@@ -434,81 +735,19 @@ function Bookings() {
             </thead>
 
             <tbody className="divide-y divide-[#EEEEEE]">
-              {filteredBookings.map((booking) => (
-                <tr
-                  key={booking.id}
-                  className="transition hover:bg-[#FAFAFA]"
-                >
-                  <td className="px-5 py-4">
-                    <p className="text-sm font-bold text-[#111111]">
-                      {booking.id}
+              {loading ? (
+                <tr>
+                  <td colSpan="7" className="px-5 py-16 text-center">
+                    <LoaderCircle
+                      size={28}
+                      className="mx-auto animate-spin text-[#777777]"
+                    />
+                    <p className="mt-3 text-sm text-[#888888]">
+                      Memuat data penyewaan...
                     </p>
-
-                    <p className="mt-1 text-xs text-[#999999]">
-                      {booking.date}
-                    </p>
-                  </td>
-
-                  <td className="px-5 py-4">
-                    <p className="text-sm font-semibold text-[#222222]">
-                      {booking.customer}
-                    </p>
-
-                    <p className="mt-1 text-xs text-[#999999]">
-                      {booking.phone}
-                    </p>
-                  </td>
-
-                  <td className="px-5 py-4">
-                    <div className="flex items-center gap-2">
-                      <div className="rounded-lg bg-[#F0F0F0] p-2 text-[#333333]">
-                        <Bike size={17} />
-                      </div>
-
-                      <span className="text-sm font-medium text-[#555555]">
-                        {booking.bike}
-                      </span>
-                    </div>
-                  </td>
-
-                  <td className="px-5 py-4">
-                    <p className="text-sm font-medium text-[#444444]">
-                      {booking.startTime} - {booking.endTime}
-                    </p>
-
-                    <p className="mt-1 text-xs text-[#999999]">
-                      {booking.duration}
-                    </p>
-                  </td>
-
-                  <td className="px-5 py-4">
-                    <p className="text-sm font-bold text-[#222222]">
-                      {formatRupiah(booking.total)}
-                    </p>
-
-                    <p className="mt-1 text-xs text-[#999999]">
-                      Dibayar: {formatRupiah(getPaidAmount(booking))}
-                    </p>
-                  </td>
-
-                  <td className="px-5 py-4">
-                    <StatusBadge status={booking.status} />
-                  </td>
-
-                  <td className="px-5 py-4 text-right">
-                    <button
-                      type="button"
-                      onClick={() => openBooking(booking)}
-                      className="inline-flex items-center gap-1.5 rounded-lg bg-[#111111] px-3 py-2 text-xs font-semibold text-white transition hover:bg-[#333333]"
-                    >
-                      <Eye size={14} />
-                      Lihat Detail
-                    </button>
                   </td>
                 </tr>
-              ))}
-
-              {filteredBookings.length === 0 && (
+              ) : filteredBookings.length === 0 ? (
                 <tr>
                   <td colSpan="7" className="px-5 py-14 text-center">
                     <div className="mx-auto mb-3 w-fit rounded-full bg-[#F0F0F0] p-3 text-[#888888]">
@@ -516,14 +755,102 @@ function Bookings() {
                     </div>
 
                     <p className="text-sm font-semibold text-[#444444]">
-                      Data penyewaan tidak ditemukan
+                      {search || filterStatus !== 'all'
+                        ? 'Data penyewaan tidak ditemukan'
+                        : 'Belum ada pemesanan'}
                     </p>
 
                     <p className="mt-1 text-xs text-[#999999]">
-                      Coba kata kunci atau filter status lainnya.
+                      {dateFilter === 'today'
+                        ? 'Tidak ada pemesanan untuk hari ini.'
+                        : dateFilter === 'week'
+                          ? 'Tidak ada pemesanan untuk minggu ini.'
+                          : 'Data pemesanan belum tersedia.'}
                     </p>
                   </td>
                 </tr>
+              ) : (
+                filteredBookings.map((booking) => (
+                  <tr
+                    key={booking.id}
+                    className="transition hover:bg-[#FAFAFA]"
+                  >
+                    <td className="px-5 py-4">
+                      <p className="text-sm font-bold text-[#111111]">
+                        {booking.booking_code}
+                      </p>
+
+                      <p className="mt-1 text-xs text-[#999999]">
+                        {formatDate(booking.rental_date)}
+                      </p>
+                    </td>
+
+                    <td className="px-5 py-4">
+                      <p className="text-sm font-semibold text-[#222222]">
+                        {booking.customer}
+                      </p>
+
+                      <p className="mt-1 text-xs text-[#999999]">
+                        {booking.phone}
+                      </p>
+                    </td>
+
+                    <td className="px-5 py-4">
+                      <div className="space-y-1">
+                        {booking.bikes.map((bike) => (
+                          <div
+                            key={bike.id}
+                            className="flex items-center gap-2 text-sm text-[#555555]"
+                          >
+                            <Bike size={15} className="shrink-0" />
+                            <span>
+                              {bike.name} × {bike.quantity}
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    </td>
+
+                    <td className="px-5 py-4">
+                      <p className="text-sm font-medium text-[#444444]">
+                        {formatTime(booking.start_time)} -{' '}
+                        {getEndTime(
+                          booking.start_time,
+                          booking.duration_hours
+                        )}
+                      </p>
+
+                      <p className="mt-1 text-xs text-[#999999]">
+                        {booking.duration_hours} jam
+                      </p>
+                    </td>
+
+                    <td className="px-5 py-4">
+                      <p className="text-sm font-bold text-[#222222]">
+                        {formatRupiah(booking.total)}
+                      </p>
+
+                      <p className="mt-1 text-xs text-[#999999]">
+                        Dibayar: {formatRupiah(getPaidAmount(booking))}
+                      </p>
+                    </td>
+
+                    <td className="px-5 py-4">
+                      <StatusBadge status={booking.status} />
+                    </td>
+
+                    <td className="px-5 py-4 text-right">
+                      <button
+                        type="button"
+                        onClick={() => openBooking(booking)}
+                        className="inline-flex items-center gap-1.5 rounded-lg bg-[#111111] px-3 py-2 text-xs font-semibold text-white transition hover:bg-[#333333]"
+                      >
+                        <Eye size={14} />
+                        Lihat Detail
+                      </button>
+                    </td>
+                  </tr>
+                ))
               )}
             </tbody>
           </table>
@@ -531,13 +858,13 @@ function Bookings() {
 
         <div className="border-t border-[#EEEEEE] px-5 py-4">
           <p className="text-xs text-[#999999]">
-            Menampilkan {filteredBookings.length} dari {bookings.length} data
-            penyewaan
+            Menampilkan {filteredBookings.length} dari{' '}
+            {filteredByDate.length} pemesanan pada periode ini.
           </p>
         </div>
       </div>
 
-      {/* Modal Detail Penyewaan */}
+      {/* Modal detail */}
       {selectedBooking && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-3 backdrop-blur-sm md:p-6"
@@ -547,7 +874,7 @@ function Bookings() {
             className="max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-2xl bg-[#F7F7F7] shadow-2xl"
             onClick={(e) => e.stopPropagation()}
           >
-            {/* Kepala Modal */}
+            {/* Header */}
             <div className="sticky top-0 z-10 flex items-center justify-between border-b border-[#EEEEEE] bg-white px-5 py-4 md:px-6">
               <div>
                 <p className="text-[10px] font-semibold uppercase tracking-widest text-[#999999]">
@@ -555,13 +882,14 @@ function Bookings() {
                 </p>
 
                 <h2 className="mt-1 text-xl font-bold text-[#111111]">
-                  {selectedBooking.id}
+                  {selectedBooking.booking_code}
                 </h2>
               </div>
 
               <button
                 type="button"
                 onClick={closeModal}
+                disabled={saving}
                 className="rounded-xl p-2 text-[#888888] transition hover:bg-[#F0F0F0] hover:text-[#111111]"
                 aria-label="Tutup"
               >
@@ -570,10 +898,11 @@ function Bookings() {
             </div>
 
             <div className="space-y-5 p-5 md:p-6">
-              {/* Informasi Pelanggan */}
+
+              {/* Pelanggan */}
               <section className="rounded-xl border border-[#E5E5E5] bg-white p-4">
                 <div className="mb-4 flex items-center gap-2">
-                  <Users size={17} className="text-[#333333]" />
+                  <Users size={17} />
                   <h3 className="text-sm font-bold text-[#111111]">
                     Informasi Pelanggan
                   </h3>
@@ -597,67 +926,101 @@ function Bookings() {
                   <div className="sm:col-span-2">
                     <p className="text-xs text-[#999999]">Email</p>
                     <p className="mt-1 text-sm font-semibold text-[#333333]">
-                      {selectedBooking.email}
+                      {selectedBooking.email || '-'}
                     </p>
                   </div>
                 </div>
               </section>
 
-              {/* Informasi Penyewaan */}
+              {/* Informasi penyewaan */}
               <section className="rounded-xl border border-[#E5E5E5] bg-white p-4">
                 <div className="mb-4 flex items-center gap-2">
-                  <Bike size={17} className="text-[#333333]" />
+                  <Bike size={17} />
                   <h3 className="text-sm font-bold text-[#111111]">
                     Informasi Penyewaan
                   </h3>
                 </div>
 
-                <div className="grid grid-cols-2 gap-4">
-                  <div>
-                    <p className="text-xs text-[#999999]">Sepeda</p>
-                    <p className="mt-1 text-sm font-semibold text-[#333333]">
-                      {selectedBooking.bike}
-                    </p>
-                  </div>
+                <div className="space-y-3">
+                  {selectedBooking.bikes.map((bike) => (
+                    <div
+                      key={bike.id}
+                      className="flex items-center justify-between border-b border-[#EEEEEE] pb-3 last:border-0 last:pb-0"
+                    >
+                      <div>
+                        <p className="text-sm font-semibold text-[#333333]">
+                          {bike.name}
+                        </p>
+                        <p className="mt-1 text-xs text-[#999999]">
+                          {bike.quantity} sepeda
+                        </p>
+                      </div>
 
+                      <p className="text-sm font-semibold text-[#333333]">
+                        {formatRupiah(
+                          bike.unit_price * bike.quantity
+                        )}
+                      </p>
+                    </div>
+                  ))}
+                </div>
+
+                <div className="mt-4 grid grid-cols-2 gap-4 border-t border-[#EEEEEE] pt-4">
                   <div>
                     <p className="text-xs text-[#999999]">Tanggal Sewa</p>
                     <p className="mt-1 text-sm font-semibold text-[#333333]">
-                      {selectedBooking.date}
-                    </p>
-                  </div>
-
-                  <div>
-                    <p className="text-xs text-[#999999]">Waktu Penyewaan</p>
-                    <p className="mt-1 text-sm font-semibold text-[#333333]">
-                      {selectedBooking.startTime} - {selectedBooking.endTime}
+                      {formatDate(selectedBooking.rental_date)}
                     </p>
                   </div>
 
                   <div>
                     <p className="text-xs text-[#999999]">Durasi</p>
                     <p className="mt-1 text-sm font-semibold text-[#333333]">
-                      {selectedBooking.duration}
+                      {selectedBooking.duration_hours} jam
+                    </p>
+                  </div>
+
+                  <div>
+                    <p className="text-xs text-[#999999]">Waktu Mulai</p>
+                    <p className="mt-1 text-sm font-semibold text-[#333333]">
+                      {formatTime(selectedBooking.start_time)}
+                    </p>
+                  </div>
+
+                  <div>
+                    <p className="text-xs text-[#999999]">Waktu Selesai</p>
+                    <p className="mt-1 text-sm font-semibold text-[#333333]">
+                      {getEndTime(
+                        selectedBooking.start_time,
+                        selectedBooking.duration_hours
+                      )}
                     </p>
                   </div>
                 </div>
+
+                {selectedBooking.notes && (
+                  <div className="mt-4 border-t border-[#EEEEEE] pt-4">
+                    <p className="text-xs text-[#999999]">Catatan</p>
+                    <p className="mt-1 text-sm text-[#444444]">
+                      {selectedBooking.notes}
+                    </p>
+                  </div>
+                )}
               </section>
 
-              {/* Status Penyewaan */}
-              <section className="rounded-xl border border-[#E5E5E5] bg-white p-4">
-                <div className="flex items-center justify-between">
-                  <span className="text-sm font-bold text-[#111111]">
-                    Status Penyewaan
-                  </span>
+              {/* Status */}
+              <section className="flex items-center justify-between rounded-xl border border-[#E5E5E5] bg-white p-4">
+                <span className="text-sm font-bold text-[#111111]">
+                  Status Penyewaan
+                </span>
 
-                  <StatusBadge status={selectedBooking.status} />
-                </div>
+                <StatusBadge status={selectedBooking.status} />
               </section>
 
-              {/* Ringkasan Pembayaran */}
+              {/* Ringkasan pembayaran */}
               <section className="rounded-xl border border-[#E5E5E5] bg-white p-4">
                 <div className="mb-4 flex items-center gap-2">
-                  <Wallet size={17} className="text-[#333333]" />
+                  <Wallet size={17} />
                   <h3 className="text-sm font-bold text-[#111111]">
                     Ringkasan Pembayaran
                   </h3>
@@ -690,11 +1053,11 @@ function Bookings() {
                 </div>
               </section>
 
-              {/* Riwayat Pembayaran */}
+              {/* Riwayat pembayaran */}
               <section className="rounded-xl border border-[#E5E5E5] bg-white p-4">
                 <div className="mb-4 flex items-center justify-between">
                   <div className="flex items-center gap-2">
-                    <Receipt size={17} className="text-[#333333]" />
+                    <Receipt size={17} />
                     <h3 className="text-sm font-bold text-[#111111]">
                       Riwayat Pembayaran
                     </h3>
@@ -706,59 +1069,74 @@ function Bookings() {
                 </div>
 
                 <div className="space-y-3">
-                  {selectedBooking.payments.map((payment) => (
-                    <div
-                      key={payment.id}
-                      className="rounded-xl border border-[#EEEEEE] p-3"
-                    >
-                      <div className="flex items-start justify-between gap-3">
-                        <div>
-                          <p className="text-sm font-bold text-[#333333]">
-                            {payment.type === 'DP'
-                              ? 'Uang Muka (DP)'
-                              : 'Pelunasan'}
-                          </p>
+                  {selectedBooking.payments.length === 0 ? (
+                    <p className="py-4 text-center text-xs text-[#999999]">
+                      Belum ada pembayaran.
+                    </p>
+                  ) : (
+                    selectedBooking.payments.map((payment) => (
+                      <div
+                        key={payment.id}
+                        className="rounded-xl border border-[#EEEEEE] p-3"
+                      >
+                        <div className="flex items-start justify-between gap-3">
+                          <div>
+                            <p className="text-sm font-bold text-[#333333]">
+                              {payment.payment_type === 'dp'
+                                ? 'Uang Muka (DP)'
+                                : 'Pelunasan'}
+                            </p>
 
-                          <p className="mt-1 text-xs text-[#999999]">
-                            {payment.date}
+                            <p className="mt-1 text-xs text-[#999999]">
+                              {payment.created_at
+                                ? new Date(
+                                    payment.created_at
+                                  ).toLocaleString('id-ID')
+                                : '-'}
+                            </p>
+                          </div>
+
+                          <StatusBadge status={payment.status} />
+                        </div>
+
+                        <div className="mt-3 flex items-center justify-between">
+                          <div className="flex items-center gap-2 text-xs text-[#777777]">
+                            {payment.method === 'cash' ? (
+                              <Banknote size={15} />
+                            ) : (
+                              <Landmark size={15} />
+                            )}
+
+                            {paymentMethodLabels[payment.method] ||
+                              payment.method}
+                          </div>
+
+                          <p className="text-sm font-bold text-[#111111]">
+                            {formatRupiah(payment.amount)}
                           </p>
                         </div>
 
-                        <StatusBadge status={payment.status} />
+                        {payment.proof_url && (
+                          <a
+                            href={payment.proof_url}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="mt-3 inline-block text-xs font-semibold text-[#333333] underline"
+                          >
+                            Lihat Bukti Pembayaran
+                          </a>
+                        )}
                       </div>
-
-                      <div className="mt-3 flex items-center justify-between">
-                        <div className="flex items-center gap-2 text-xs text-[#777777]">
-                          {payment.method === 'Cash' ? (
-                            <Banknote size={15} />
-                          ) : (
-                            <Landmark size={15} />
-                          )}
-
-                          {payment.method === 'Cash'
-                            ? 'Tunai'
-                            : 'Transfer Bank'}
-                        </div>
-
-                        <p className="text-sm font-bold text-[#111111]">
-                          {formatRupiah(payment.amount)}
-                        </p>
-                      </div>
-
-                      {payment.note && (
-                        <p className="mt-2 text-xs text-[#888888]">
-                          Catatan: {payment.note}
-                        </p>
-                      )}
-                    </div>
-                  ))}
+                    ))
+                  )}
                 </div>
               </section>
 
               {/* Verifikasi DP */}
               {selectedBooking.payments.some(
                 (payment) =>
-                  payment.type === 'DP' && payment.status === 'Pending'
+                  payment.payment_type === 'dp' &&
+                  payment.status === 'pending'
               ) && (
                 <div className="rounded-xl border border-[#D5D5D5] bg-[#F0F0F0] p-4">
                   <div className="flex items-start gap-3">
@@ -778,27 +1156,28 @@ function Bookings() {
 
                   <button
                     type="button"
+                    disabled={saving}
                     onClick={verifyDP}
-                    className="mt-4 w-full rounded-xl bg-[#111111] px-4 py-3 text-sm font-semibold text-white transition hover:bg-[#333333]"
+                    className="mt-4 flex w-full items-center justify-center gap-2 rounded-xl bg-[#111111] px-4 py-3 text-sm font-semibold text-white transition hover:bg-[#333333] disabled:opacity-50"
                   >
+                    {saving && (
+                      <LoaderCircle size={16} className="animate-spin" />
+                    )}
                     Konfirmasi Pembayaran DP
                   </button>
                 </div>
               )}
 
-              {/* Form Pelunasan */}
+              {/* Form pelunasan */}
               {getRemainingAmount(selectedBooking) > 0 &&
                 !selectedBooking.payments.some(
                   (payment) =>
-                    payment.type === 'DP' && payment.status === 'Pending'
+                    payment.payment_type === 'dp' &&
+                    payment.status === 'pending'
                 ) && (
                   <section className="rounded-xl border border-[#DDDDDD] bg-[#F0F0F0] p-4">
                     <div className="flex items-center gap-2">
-                      <CircleDollarSign
-                        size={18}
-                        className="text-[#333333]"
-                      />
-
+                      <CircleDollarSign size={18} />
                       <h3 className="text-sm font-bold text-[#111111]">
                         Catat Pelunasan
                       </h3>
@@ -807,8 +1186,8 @@ function Bookings() {
                     {!showPaymentForm ? (
                       <>
                         <p className="mt-2 text-xs leading-relaxed text-[#777777]">
-                          Catat pembayaran sisa biaya sewa melalui tunai atau
-                          transfer bank.
+                          Catat pembayaran sisa biaya sewa melalui tunai
+                          atau transfer bank.
                         </p>
 
                         <button
@@ -818,6 +1197,7 @@ function Bookings() {
                               String(getRemainingAmount(selectedBooking))
                             )
                             setShowPaymentForm(true)
+                            setActionError('')
                           }}
                           className="mt-4 w-full rounded-xl bg-[#111111] px-4 py-3 text-sm font-bold text-white transition hover:bg-[#333333]"
                         >
@@ -861,26 +1241,29 @@ function Bookings() {
                           </label>
 
                           <div className="grid grid-cols-2 gap-2">
-                            {['Cash', 'Transfer'].map((method) => (
+                            {[
+                              { value: 'cash', label: 'Tunai' },
+                              { value: 'transfer', label: 'Transfer Bank' },
+                            ].map((method) => (
                               <button
-                                key={method}
+                                key={method.value}
                                 type="button"
-                                onClick={() => setPaymentMethod(method)}
+                                onClick={() =>
+                                  setPaymentMethod(method.value)
+                                }
                                 className={`flex items-center justify-center gap-2 rounded-xl border px-3 py-3 text-sm font-semibold transition ${
-                                  paymentMethod === method
+                                  paymentMethod === method.value
                                     ? 'border-[#111111] bg-[#111111] text-white'
                                     : 'border-[#DDDDDD] bg-white text-[#555555] hover:border-[#111111]'
                                 }`}
                               >
-                                {method === 'Cash' ? (
+                                {method.value === 'cash' ? (
                                   <Banknote size={17} />
                                 ) : (
                                   <Landmark size={17} />
                                 )}
 
-                                {method === 'Cash'
-                                  ? 'Tunai'
-                                  : 'Transfer Bank'}
+                                {method.label}
                               </button>
                             ))}
                           </div>
@@ -898,14 +1281,18 @@ function Bookings() {
                               setPaymentNote(e.target.value)
                             }
                             className="w-full rounded-xl border border-[#DDDDDD] bg-white px-3 py-3 text-sm text-[#111111] outline-none transition focus:border-[#111111]"
-                            placeholder="Tambahkan catatan pembayaran..."
+                            placeholder="Catatan pembayaran..."
                           />
                         </div>
 
                         <div className="flex gap-2">
                           <button
                             type="button"
-                            onClick={() => setShowPaymentForm(false)}
+                            disabled={saving}
+                            onClick={() => {
+                              setShowPaymentForm(false)
+                              setActionError('')
+                            }}
                             className="flex-1 rounded-xl border border-[#DDDDDD] bg-white px-3 py-3 text-sm font-semibold text-[#555555] transition hover:bg-[#F5F5F5]"
                           >
                             Batal
@@ -913,8 +1300,15 @@ function Bookings() {
 
                           <button
                             type="submit"
-                            className="flex-1 rounded-xl bg-[#111111] px-3 py-3 text-sm font-semibold text-white transition hover:bg-[#333333]"
+                            disabled={saving}
+                            className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-[#111111] px-3 py-3 text-sm font-semibold text-white transition hover:bg-[#333333] disabled:opacity-50"
                           >
+                            {saving && (
+                              <LoaderCircle
+                                size={16}
+                                className="animate-spin"
+                              />
+                            )}
                             Simpan Pembayaran
                           </button>
                         </div>
@@ -923,7 +1317,7 @@ function Bookings() {
                   </section>
                 )}
 
-              {/* Pembayaran Lunas */}
+              {/* Lunas */}
               {getRemainingAmount(selectedBooking) === 0 && (
                 <div className="flex items-center gap-3 rounded-xl border border-[#D5D5D5] bg-[#EEEEEE] p-4">
                   <CheckCircle2 size={21} className="text-[#333333]" />
@@ -939,14 +1333,23 @@ function Bookings() {
                   </div>
                 </div>
               )}
+
+              {/* Error tindakan */}
+              {actionError && (
+                <div className="flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700">
+                  <AlertCircle size={17} className="mt-0.5 shrink-0" />
+                  <p>{actionError}</p>
+                </div>
+              )}
             </div>
 
-            {/* Tombol Tutup */}
+            {/* Footer */}
             <div className="border-t border-[#EEEEEE] bg-white px-5 py-4 md:px-6">
               <button
                 type="button"
                 onClick={closeModal}
-                className="w-full rounded-xl border border-[#E5E5E5] px-4 py-3 text-sm font-semibold text-[#555555] transition hover:bg-[#F5F5F5] hover:text-[#111111]"
+                disabled={saving}
+                className="w-full rounded-xl border border-[#E5E5E5] px-4 py-3 text-sm font-semibold text-[#555555] transition hover:bg-[#F5F5F5] hover:text-[#111111] disabled:opacity-50"
               >
                 Tutup Detail
               </button>

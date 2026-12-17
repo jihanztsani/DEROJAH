@@ -1,27 +1,27 @@
 
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import {
+  AlertCircle,
   ArrowLeft,
-  ArrowUpRight,
+  ArrowRight,
   Bike,
   CalendarDays,
+  Check,
   Clock3,
-  Minus,
-  Plus,
-  ShoppingBag,
   RefreshCw,
-  AlertCircle,
+  ShoppingBag,
 } from 'lucide-react'
 
 import { supabase } from '../../lib/supabase'
 import logo from '../../assets/logo hitam.png'
 
-const openingHour = 7
-const closingHour = 24
+const OPENING_HOUR = 6
+const CLOSING_HOUR = 22
+const MAX_DAYS = 7
 
-const formatTime = (hour) =>
-  `${String(hour % 24).padStart(2, '0')}:00`
+const formatRupiah = (amount) =>
+  `Rp${Number(amount || 0).toLocaleString('id-ID')}`
 
 const formatDateKey = (date) => {
   const year = date.getFullYear()
@@ -31,85 +31,93 @@ const formatDateKey = (date) => {
   return `${year}-${month}-${day}`
 }
 
-const formatRupiah = (amount) =>
-  `Rp${Number(amount || 0).toLocaleString('id-ID')}`
-
-const getRentalDayType = (dateString) => {
-  const [year, month, day] = dateString.split('-').map(Number)
-  const date = new Date(year, month - 1, day)
-
-  return date.getDay() === 0 || date.getDay() === 6
-    ? 'weekend'
-    : 'weekday'
-}
-
-const addHoursToDate = (dateString, hour, duration) => {
-  const [year, month, day] = dateString.split('-').map(Number)
-
-  const date = new Date(year, month - 1, day, hour)
-  date.setHours(date.getHours() + duration)
-
-  return date
-}
-
-const formatDateTime = (date) => {
-  const dateText = date.toLocaleDateString('id-ID', {
+const formatDate = (date) =>
+  new Intl.DateTimeFormat('id-ID', {
+    weekday: 'long',
     day: 'numeric',
     month: 'long',
     year: 'numeric',
-  })
+  }).format(date)
 
-  const timeText = `${String(date.getHours()).padStart(2, '0')}:${String(
-    date.getMinutes(),
-  ).padStart(2, '0')}`
+const formatTime = (hour) =>
+  `${String(hour).padStart(2, '0')}:00`
 
-  return `${dateText}, ${timeText}`
+const getTodayDateKey = () => formatDateKey(new Date())
+
+const getEndDateTime = (date, startTime, duration) => {
+  const [hour, minute] = startTime.split(':').map(Number)
+  const result = new Date(`${date}T00:00:00`)
+
+  result.setHours(hour + duration, minute, 0, 0)
+
+  return result
+}
+
+const getAvailableStartHours = () =>
+  Array.from(
+    { length: CLOSING_HOUR - OPENING_HOUR + 1 },
+    (_, index) => OPENING_HOUR + index,
+  )
+
+const getRentalDayType = (date) => {
+  if (!date) return null
+
+  const day = new Date(`${date}T12:00:00`).getDay()
+
+  return day === 0 || day === 6 ? 'weekend' : 'weekday'
 }
 
 function BikeDetail() {
   const { slug } = useParams()
   const navigate = useNavigate()
 
-  const [bikeRows, setBikeRows] = useState([])
+  const [bikes, setBikes] = useState([])
+  const [currentBike, setCurrentBike] = useState(null)
+
   const [rates, setRates] = useState([])
-  const [cart, setCart] = useState({})
+  const [ratesLoading, setRatesLoading] = useState(true)
+  const [ratesError, setRatesError] = useState('')
 
-  const [loadingBikes, setLoadingBikes] = useState(true)
-  const [loadingRates, setLoadingRates] = useState(true)
+  const [selectedDate, setSelectedDate] = useState(getTodayDateKey())
+  const [selectedTime, setSelectedTime] = useState('')
+  const [duration, setDuration] = useState(1)
 
-  const [bikeError, setBikeError] = useState('')
-  const [rateError, setRateError] = useState('')
-
-  const [dates] = useState(() =>
-    Array.from({ length: 7 }, (_, index) => {
-      const date = new Date()
-      date.setDate(date.getDate() + index)
-      return date
-    }),
-  )
-
-  const [selectedDate, setSelectedDate] = useState(() =>
-    formatDateKey(new Date()),
-  )
-
-  const [selectedStartHour, setSelectedStartHour] = useState(7)
-  const [durationHours, setDurationHours] = useState(1)
+  const [selectedBikes, setSelectedBikes] = useState([])
 
   const [availability, setAvailability] = useState([])
-  const [loadingAvailability, setLoadingAvailability] = useState(false)
+  const [availabilityLoading, setAvailabilityLoading] = useState(false)
   const [availabilityError, setAvailabilityError] = useState('')
 
-  // =========================================
-  // AMBIL KATEGORI SEPEDA DARI SUPABASE
-  // =========================================
+  const [loading, setLoading] = useState(true)
+  const [pageError, setPageError] = useState('')
+  const [submitting, setSubmitting] = useState(false)
 
-  useEffect(() => {
-    let active = true
+  const availableDates = useMemo(() => {
+    const dates = []
+    const today = new Date()
 
-    const fetchBikes = async () => {
-      setLoadingBikes(true)
-      setBikeError('')
+    today.setHours(0, 0, 0, 0)
 
+    for (let i = 0; i < MAX_DAYS; i++) {
+      const date = new Date(today)
+      date.setDate(today.getDate() + i)
+      dates.push(date)
+    }
+
+    return dates
+  }, [])
+
+  const availableStartHours = useMemo(
+    () => getAvailableStartHours(),
+    [],
+  )
+
+  // Mengambil sepeda aktif dari Supabase.
+  const fetchInitialData = useCallback(async () => {
+    setLoading(true)
+    setPageError('')
+
+    try {
       const { data, error } = await supabase
         .from('bikes')
         .select(`
@@ -121,41 +129,45 @@ function BikeDetail() {
           is_active
         `)
         .eq('is_active', true)
-        .order('sort_order', { ascending: true })
+        .order('name', { ascending: true })
 
-      if (!active) return
+      if (error) throw error
 
-      if (error) {
-        setBikeError(error.message)
-        setBikeRows([])
-      } else {
-        setBikeRows(data || [])
+      const bikeData = data || []
+      const foundBike = bikeData.find((bike) => bike.slug === slug)
+
+      if (!foundBike) {
+        setBikes([])
+        setCurrentBike(null)
+        setPageError('Sepeda tidak ditemukan atau sudah tidak aktif.')
+        return
       }
 
-      setLoadingBikes(false)
+      setBikes(bikeData)
+      setCurrentBike(foundBike)
+      setSelectedBikes([foundBike.id])
+    } catch (error) {
+      console.error('Gagal mengambil data sepeda:', error)
+      setPageError(error.message || 'Gagal memuat informasi sepeda.')
+    } finally {
+      setLoading(false)
     }
-
-    fetchBikes()
-
-    return () => {
-      active = false
-    }
-  }, [])
-
-  // =========================================
-  // AMBIL TARIF DARI RENTAL_RATES
-  // =========================================
+  }, [slug])
 
   useEffect(() => {
-    let active = true
+    fetchInitialData()
+  }, [fetchInitialData])
 
-    const fetchRates = async () => {
-      setLoadingRates(true)
-      setRateError('')
+  // Mengambil pilihan durasi aktif dari Supabase.
+  const fetchRates = useCallback(async () => {
+    setRatesLoading(true)
+    setRatesError('')
 
+    try {
       const { data, error } = await supabase
         .from('rental_rates')
         .select(`
+          id,
           duration_hours,
           duration_label,
           weekday_price,
@@ -166,455 +178,395 @@ function BikeDetail() {
         .eq('is_active', true)
         .order('sort_order', { ascending: true })
 
-      if (!active) return
+      if (error) throw error
 
-      if (error) {
-        setRateError(error.message)
-        setRates([])
-      } else {
-        setRates(data || [])
+      const activeRates = (data || []).filter(
+        (rate) =>
+          Number(rate.duration_hours) > 0 &&
+          Number(rate.weekday_price) >= 0 &&
+          Number(rate.weekend_price) >= 0,
+      )
+
+      setRates(activeRates)
+
+      setDuration((previous) => {
+        const previousExists = activeRates.some(
+          (rate) => Number(rate.duration_hours) === Number(previous),
+        )
+
+        return previousExists
+          ? previous
+          : Number(activeRates[0]?.duration_hours || 0)
+      })
+
+      if (activeRates.length === 0) {
+        setRatesError('Belum ada durasi sewa yang aktif.')
       }
-
-      setLoadingRates(false)
-    }
-
-    fetchRates()
-
-    return () => {
-      active = false
+    } catch (error) {
+      console.error('Gagal mengambil durasi sewa:', error)
+      setRates([])
+      setRatesError(error.message || 'Gagal memuat durasi sewa.')
+    } finally {
+      setRatesLoading(false)
     }
   }, [])
 
-  const currentBike = bikeRows.find(
-    (item) => item.slug === slug,
-  )
-
-  // =========================================
-  // MASUKKAN KATEGORI YANG DIBUKA KE KERANJANG
-  // =========================================
-
   useEffect(() => {
-    if (!currentBike) return
+    fetchRates()
+  }, [fetchRates])
 
-    setCart((previous) => {
-      if (previous[currentBike.id]) return previous
-
-      return {
-        ...previous,
-        [currentBike.id]: 1,
-      }
-    })
-  }, [currentBike])
-
-  // =========================================
-  // JENIS HARI DAN TARIF
-  // =========================================
-
-  const dayType = getRentalDayType(selectedDate)
-
-  const startHours = useMemo(
+  // Mengambil tarif berdasarkan durasi yang dipilih.
+  const selectedRate = useMemo(
     () =>
-      Array.from(
-        { length: closingHour - openingHour },
-        (_, index) => openingHour + index,
-      ),
-    [],
+      rates.find(
+        (rate) => Number(rate.duration_hours) === Number(duration),
+      ) || null,
+    [rates, duration],
   )
 
-  const isPastTime = (hour) => {
-    if (selectedDate !== formatDateKey(new Date())) {
-      return false
-    }
-
-    const selectedDateTime = new Date()
-    selectedDateTime.setHours(hour, 0, 0, 0)
-
-    return selectedDateTime <= new Date()
-  }
-
-  // Jam mulai yang masih dapat dipilih.
-  const availableStartHours = startHours.filter(
-    (hour) => !isPastTime(hour),
+  const rentalDayType = useMemo(
+    () => getRentalDayType(selectedDate),
+    [selectedDate],
   )
 
-  // =========================================
-  // FILTER DURASI BERDASARKAN JAM OPERASIONAL
-  // =========================================
+  const packagePrice = useMemo(() => {
+    if (!selectedRate || !rentalDayType) return 0
 
-  const availableRates = useMemo(() => {
-    return rates.filter((rate) => {
-      const duration = Number(rate.duration_hours)
+    return Number(
+      rentalDayType === 'weekend'
+        ? selectedRate.weekend_price
+        : selectedRate.weekday_price,
+    )
+  }, [selectedRate, rentalDayType])
 
-      // Sewa satu hari selalu 24 jam penuh.
-      if (duration === 24) return true
+  const packageLabel = selectedRate?.duration_label || ''
 
-      // Durasi 1-5 jam harus selesai maksimal pukul 00.00.
-      return selectedStartHour + duration <= closingHour
-    })
-  }, [rates, selectedStartHour])
+  const isPastStartHour = useCallback(
+    (hour) => {
+      if (selectedDate !== getTodayDateKey()) return false
 
-  // Jika jam mulai berubah dan durasi tidak lagi valid,
-  // otomatis pilih durasi yang masih tersedia.
+      const selectedDateTime = new Date(
+        `${selectedDate}T${formatTime(hour)}:00`,
+      )
+
+      return selectedDateTime <= new Date()
+    },
+    [selectedDate],
+  )
+
+  // Menentukan jam pengambilan yang valid.
   useEffect(() => {
-    if (loadingRates || availableRates.length === 0) return
+    if (!selectedDate) return
 
-    const currentDurationAvailable = availableRates.some(
-      (rate) => Number(rate.duration_hours) === durationHours,
+    const selectedHour = Number(selectedTime.slice(0, 2))
+
+    const currentTimeValid =
+      selectedTime &&
+      availableStartHours.includes(selectedHour) &&
+      !isPastStartHour(selectedHour)
+
+    if (currentTimeValid) return
+
+    const firstValidHour = availableStartHours.find(
+      (hour) => !isPastStartHour(hour),
     )
 
-    if (!currentDurationAvailable) {
-      setDurationHours(
-        Number(availableRates[0].duration_hours),
-      )
-    }
-  }, [availableRates, durationHours, loadingRates])
-
-  // Jika jam mulai hari ini sudah lewat,
-  // pilih jam pertama yang masih tersedia.
-  useEffect(() => {
-    if (availableStartHours.length === 0) return
-
-    if (!availableStartHours.includes(selectedStartHour)) {
-      setSelectedStartHour(availableStartHours[0])
-    }
-  }, [selectedDate, selectedStartHour])
-
-  const selectedRate = rates.find(
-    (rate) => Number(rate.duration_hours) === durationHours,
-  )
-
-  const rentalPrice = selectedRate
-    ? Number(
-        dayType === 'weekend'
-          ? selectedRate.weekend_price
-          : selectedRate.weekday_price,
-      )
-    : 0
-
-  // =========================================
-  // HITUNG WAKTU SELESAI
-  // =========================================
-
-  const endDateTime = addHoursToDate(
+    setSelectedTime(
+      firstValidHour !== undefined
+        ? formatTime(firstValidHour)
+        : '',
+    )
+  }, [
     selectedDate,
-    selectedStartHour,
-    durationHours,
-  )
+    selectedTime,
+    availableStartHours,
+    isPastStartHour,
+  ])
 
-  // =========================================
-  // CEK KETERSEDIAAN DARI DATABASE
-  // =========================================
-
-  useEffect(() => {
-    let active = true
-
-    const fetchAvailability = async () => {
-      setLoadingAvailability(true)
-      setAvailabilityError('')
+  // Memeriksa ketersediaan melalui RPC Supabase.
+  const fetchAvailability = useCallback(async () => {
+    if (
+      ratesLoading ||
+      !selectedRate ||
+      !selectedDate ||
+      !selectedTime
+    ) {
       setAvailability([])
+      setAvailabilityError('')
+      return
+    }
 
-      if (isPastTime(selectedStartHour)) {
-        setAvailabilityError(
-          'Waktu mulai sudah lewat. Silakan pilih jam lain.',
-        )
-        setLoadingAvailability(false)
-        return
-      }
+    setAvailabilityLoading(true)
+    setAvailabilityError('')
+    setAvailability([])
 
+    try {
       const { data, error } = await supabase.rpc(
         'get_bike_availability',
         {
           p_rental_date: selectedDate,
-          p_start_time: formatTime(selectedStartHour),
-          p_duration_hours: durationHours,
+          p_start_time: selectedTime,
+          p_duration_hours: Number(duration),
         },
       )
 
-      if (!active) return
+      if (error) throw error
 
-      if (error) {
-        setAvailabilityError(error.message)
-        setAvailability([])
-      } else {
-        setAvailability(Array.isArray(data) ? data : [])
-      }
+      setAvailability(data || [])
+    } catch (error) {
+      console.error('Gagal memeriksa ketersediaan:', error)
 
-      setLoadingAvailability(false)
+      setAvailability([])
+      setAvailabilityError(
+        error.message || 'Gagal memeriksa ketersediaan sepeda.',
+      )
+    } finally {
+      setAvailabilityLoading(false)
     }
+  }, [
+    ratesLoading,
+    selectedRate,
+    selectedDate,
+    selectedTime,
+    duration,
+  ])
 
+  useEffect(() => {
     fetchAvailability()
+  }, [fetchAvailability])
 
-    return () => {
-      active = false
-    }
-  }, [selectedDate, selectedStartHour, durationHours])
-
-  const getAvailableCount = (bikeId) => {
-    const item = availability.find(
-      (entry) => entry.id === bikeId,
+  const getBikeAvailability = (bikeId) =>
+    availability.find(
+      (item) => String(item.id) === String(bikeId),
     )
 
-    return Number(item?.available_count || 0)
+  const isBikeAvailable = (bikeId) => {
+    const item = getBikeAvailability(bikeId)
+
+    if (!item) return null
+
+    return Number(item.available_count) > 0
   }
 
-  // =========================================
-  // KERANJANG SEWA
-  // =========================================
+  const toggleBike = (bike) => {
+    if (isBikeAvailable(bike.id) !== true) return
 
-  const cartItems = bikeRows
-    .filter((bike) => Number(cart[bike.id] || 0) > 0)
-    .map((bike) => {
-      const quantity = Number(cart[bike.id])
-      const subtotal = quantity * rentalPrice
-
-      return {
-        bike_id: bike.id,
-        slug: bike.slug,
-        name: bike.name,
-        quantity,
-        unit_price: rentalPrice,
-        subtotal,
-      }
-    })
-
-  const totalQuantity = cartItems.reduce(
-    (total, item) => total + item.quantity,
-    0,
-  )
-
-  // Nilai ini hanya estimasi tampilan.
-  // Total final akan dihitung ulang oleh create_booking.
-  const estimatedTotal = cartItems.reduce(
-    (total, item) => total + item.subtotal,
-    0,
-  )
-
-  const estimatedDp = Math.ceil(estimatedTotal * 0.5)
-
-  const estimatedRemaining = estimatedTotal - estimatedDp
-
-  const hasEnoughStock = cartItems.every(
-    (item) =>
-      getAvailableCount(item.bike_id) >= item.quantity,
-  )
-
-  const canSelectCurrentSchedule =
-    availableStartHours.includes(selectedStartHour)
-
-  // =========================================
-  // GANTI TANGGAL
-  // =========================================
-
-  const handleDateChange = (date) => {
-    setSelectedDate(date)
-  }
-
-  // =========================================
-  // GANTI JAM MULAI
-  // =========================================
-
-  const handleStartTimeChange = (hour) => {
-    if (isPastTime(hour)) return
-
-    setSelectedStartHour(hour)
-  }
-
-  // =========================================
-  // GANTI DURASI
-  // =========================================
-
-  const handleDurationChange = (value) => {
-    const nextDuration = Number(value)
-
-    const isAvailable = availableRates.some(
-      (rate) => Number(rate.duration_hours) === nextDuration,
-    )
-
-    if (!isAvailable) return
-
-    setDurationHours(nextDuration)
-  }
-
-  // =========================================
-  // TAMBAH / KURANGI JUMLAH SEPEDA
-  // =========================================
-
-  const handleQuantityChange = (bikeId, change) => {
-    if (loadingAvailability || availabilityError) return
-
-    const currentQuantity = Number(cart[bikeId] || 0)
-    const nextQuantity = currentQuantity + change
-    const availableCount = getAvailableCount(bikeId)
-
-    if (nextQuantity < 0) return
-    if (nextQuantity > availableCount) return
-
-    setCart((previous) => {
-      const updated = { ...previous }
-
-      if (nextQuantity === 0) {
-        delete updated[bikeId]
-      } else {
-        updated[bikeId] = nextQuantity
+    setSelectedBikes((previous) => {
+      if (previous.includes(bike.id)) {
+        return previous.filter((id) => id !== bike.id)
       }
 
-      return updated
+      return [...previous, bike.id]
     })
   }
 
-  // =========================================
-  // LANJUT KE HALAMAN BOOKING
-  // =========================================
+  const selectedBikeDetails = useMemo(
+    () => bikes.filter((bike) => selectedBikes.includes(bike.id)),
+    [bikes, selectedBikes],
+  )
 
-  const handleConfirmBooking = () => {
+  // Menghitung total biaya.
+  const totalPrice = packagePrice * selectedBikeDetails.length
+
+  const dpAmount = Math.ceil(totalPrice * 0.5)
+  const remainingPayment = totalPrice - dpAmount
+
+  const endDateTime =
+    selectedTime && selectedRate
+      ? getEndDateTime(selectedDate, selectedTime, Number(duration))
+      : null
+
+  const endTime = endDateTime
+    ? `${String(endDateTime.getHours()).padStart(2, '0')}:${String(
+        endDateTime.getMinutes(),
+      ).padStart(2, '0')}`
+    : ''
+
+  const endDate = endDateTime
+    ? formatDateKey(endDateTime)
+    : ''
+
+  const isScheduleValid = useMemo(() => {
+    if (!selectedDate || !selectedTime || !selectedRate) return false
+
+    const selectedHour = Number(selectedTime.slice(0, 2))
+
     if (
-      cartItems.length === 0 ||
-      loadingAvailability ||
-      loadingRates ||
-      rateError ||
-      !selectedRate ||
-      !canSelectCurrentSchedule ||
-      availabilityError ||
-      !hasEnoughStock
+      selectedHour < OPENING_HOUR ||
+      selectedHour > CLOSING_HOUR
     ) {
+      return false
+    }
+
+    if (isPastStartHour(selectedHour)) return false
+
+    return true
+  }, [
+    selectedDate,
+    selectedTime,
+    selectedRate,
+    isPastStartHour,
+  ])
+
+  const hasAvailableSelectedBikes =
+    selectedBikes.length > 0 &&
+    selectedBikes.every(
+      (bikeId) => isBikeAvailable(bikeId) === true,
+    )
+
+  const hasMissingAvailability = bikes.some(
+    (bike) => !getBikeAvailability(bike.id),
+  )
+
+  const canContinue =
+    !submitting &&
+    !ratesLoading &&
+    Boolean(selectedRate) &&
+    rates.length > 0 &&
+    !availabilityLoading &&
+    !availabilityError &&
+    isScheduleValid &&
+    hasAvailableSelectedBikes
+
+  // Melanjutkan ke halaman konfirmasi booking.
+  const handleContinue = () => {
+    if (submitting) return
+
+    if (!selectedBikeDetails.length) {
+      alert('Silakan pilih minimal satu sepeda.')
       return
     }
 
+    if (!selectedRate || packagePrice < 0) {
+      alert('Durasi sewa belum tersedia.')
+      return
+    }
+
+    if (!isScheduleValid) {
+      alert('Tanggal atau jam pengambilan tidak valid.')
+      return
+    }
+
+    if (availabilityError) {
+      alert('Ketersediaan sepeda belum dapat diperiksa.')
+      return
+    }
+
+    if (!hasAvailableSelectedBikes) {
+      alert('Salah satu sepeda yang dipilih tidak tersedia.')
+      return
+    }
+
+    const items = selectedBikeDetails.map((bike) => ({
+      bike_id: bike.id,
+      slug: bike.slug,
+      name: bike.name,
+      quantity: 1,
+      package_price: packagePrice,
+      unit_price: packagePrice,
+      subtotal: packagePrice,
+    }))
+
+    setSubmitting(true)
+
     navigate('/booking', {
       state: {
-        items: cartItems.map((item) => ({
-          bike_id: item.bike_id,
-          quantity: item.quantity,
-          unit_price: item.unit_price,
-        })),
-
+        items,
         date: selectedDate,
-        startTime: formatTime(selectedStartHour),
-        endTime: formatTime(endDateTime.getHours()),
-        endDate: formatDateKey(endDateTime),
-
-        durationHours,
-
-        // Hanya estimasi untuk tampilan.
-        estimatedTotal,
-        estimatedDp,
-        estimatedRemaining,
-
-        dayType,
+        startTime: selectedTime,
+        endTime,
+        endDate,
+        durationHours: Number(duration),
+        durationLabel: packageLabel,
+        dayType: rentalDayType,
+        packagePrice,
+        totalPrice,
+        dpAmount,
+        remainingPayment,
+        dpPercentage: 50,
       },
     })
   }
 
-  // =========================================
-  // LOADING KATEGORI
-  // =========================================
-
-  if (loadingBikes) {
+  // Loading halaman.
+  if (loading || ratesLoading) {
     return (
-      <main className="flex min-h-screen items-center justify-center bg-[#F5F5F5]">
+      <main className="flex min-h-screen items-center justify-center bg-[#F7F7F7]">
         <div className="text-center">
           <RefreshCw
-            className="mx-auto animate-spin text-[#555555]"
-            size={28}
+            size={24}
+            className="mx-auto animate-spin text-[#333333]"
           />
-
-          <p className="mt-4 text-sm text-[#777777]">
-            Memuat informasi sepeda...
+          <p className="mt-3 text-xs text-[#777777]">
+            Memuat detail sepeda...
           </p>
         </div>
       </main>
     )
   }
 
-  // =========================================
-  // ERROR KATEGORI
-  // =========================================
-
-  if (bikeError) {
+  // Error halaman.
+  if (pageError || !currentBike) {
     return (
-      <main className="flex min-h-screen flex-col items-center justify-center bg-[#F5F5F5] px-6 text-center">
-        <AlertCircle size={32} className="text-red-600" />
+      <main className="flex min-h-screen items-center justify-center bg-[#F7F7F7] px-5">
+        <div className="max-w-sm text-center">
+          <AlertCircle
+            size={34}
+            className="mx-auto text-[#777777]"
+          />
 
-        <h1 className="mt-5 text-2xl font-bold text-[#111111]">
-          Gagal Memuat Sepeda
-        </h1>
+          <h1 className="mt-4 text-xl font-bold text-[#111111]">
+            Sepeda Tidak Ditemukan
+          </h1>
 
-        <p className="mt-3 max-w-md text-sm text-[#777777]">
-          {bikeError}
-        </p>
+          <p className="mt-2 text-sm leading-6 text-[#777777]">
+            {pageError || 'Sepeda yang kamu cari tidak tersedia.'}
+          </p>
 
-        <button
-          type="button"
-          onClick={() => window.location.reload()}
-          className="mt-6 rounded-full bg-[#111111] px-6 py-3 text-sm font-bold text-white"
-        >
-          Coba Lagi
-        </button>
+          <Link
+            to="/bikes"
+            className="mt-5 inline-flex items-center gap-2 rounded-md bg-[#111111] px-4 py-2.5 text-xs font-semibold text-white transition hover:bg-[#333333]"
+          >
+            <ArrowLeft size={15} />
+            Kembali ke Katalog
+          </Link>
+        </div>
       </main>
     )
   }
 
-  // =========================================
-  // KATEGORI TIDAK DITEMUKAN
-  // =========================================
-
-  if (!currentBike) {
-    return (
-      <main className="flex min-h-screen flex-col items-center justify-center bg-[#F5F5F5] px-6 text-center">
-        <Bike size={32} />
-
-        <h1 className="mt-5 text-3xl font-bold text-[#111111]">
-          Sepeda Tidak Ditemukan
-        </h1>
-
-        <p className="mt-3 text-sm text-[#777777]">
-          Sepeda ini tidak tersedia atau sudah tidak aktif.
-        </p>
-
-        <Link
-          to="/bikes"
-          className="mt-6 rounded-full bg-[#111111] px-6 py-3 text-sm font-bold text-white"
-        >
-          Kembali ke Pilihan Sepeda
-        </Link>
-      </main>
-    )
-  }
-
-  // =========================================
-  // TAMPILAN UTAMA
-  // =========================================
+  const currentAvailability = getBikeAvailability(currentBike.id)
+  const currentAvailable = isBikeAvailable(currentBike.id)
 
   return (
-    <main className="min-h-screen bg-[#F5F5F5]">
-
+    <main className="min-h-screen bg-[#F7F7F7] pb-24 lg:pb-10">
       {/* HEADER */}
-      <header className="bg-[#111111] px-6 py-5 text-white lg:px-10">
-        <div className="mx-auto flex max-w-7xl items-center justify-between">
+      <header className="bg-[#111111] px-4 text-white sm:px-6">
+        <div className="mx-auto flex h-14 max-w-7xl items-center justify-between">
           <Link to="/" className="flex items-center">
             <img
               src={logo}
               alt="DEROJAH"
-              className="h-10 w-auto object-contain brightness-0 invert"
+              className="h-7 w-auto object-contain brightness-0 invert"
             />
           </Link>
 
           <Link
             to="/bikes"
-            className="flex items-center gap-2 text-sm text-white/70 transition hover:text-white"
+            className="flex items-center gap-1.5 text-xs text-white/75 transition hover:text-white"
           >
-            <ArrowLeft size={17} />
-            Kembali ke Pilihan Sepeda
+            <ArrowLeft size={14} />
+            Kembali ke Katalog
           </Link>
         </div>
       </header>
 
-      <div className="mx-auto max-w-7xl px-6 py-10 lg:px-10 lg:py-14">
-        <div className="grid items-start gap-8 lg:grid-cols-[0.85fr_1.15fr] lg:gap-12">
-
-          {/* INFORMASI SEPEDA */}
-          <section>
-            <div className="relative aspect-[4/3] overflow-hidden rounded-xl border border-[#E5E5E5] bg-[#EAEAEA]">
+      <div className="mx-auto max-w-6xl px-4 py-6 sm:px-6 sm:py-8">
+        {/* DETAIL SEPEDA */}
+        <div className="grid gap-6 lg:grid-cols-[0.95fr_1.05fr] lg:gap-10">
+          {/* FOTO */}
+          <div className="lg:sticky lg:top-6 lg:self-start">
+            <div className="relative aspect-[4/3] max-h-[430px] overflow-hidden rounded-md bg-[#EAEAEA]">
               {currentBike.image_url ? (
                 <img
                   src={currentBike.image_url}
@@ -622,454 +574,554 @@ function BikeDetail() {
                   className="h-full w-full object-cover"
                 />
               ) : (
-                <div className="flex h-full flex-col items-center justify-center text-[#999999]">
-                  <Bike size={48} />
-
-                  <p className="mt-3 text-xs">
-                    Foto sepeda belum tersedia
-                  </p>
+                <div className="flex h-full items-center justify-center text-[#999999]">
+                  <Bike size={54} strokeWidth={1} />
                 </div>
               )}
             </div>
 
-            <div className="mt-6">
-              <p className="text-xs font-bold tracking-[0.2em] text-[#777777]">
-                KATEGORI SEPEDA
-              </p>
+            <p className="mt-2.5 text-[10px] font-semibold tracking-[0.18em] text-[#999999]">
+              DEROJAH BICYCLE COLLECTION
+            </p>
+          </div>
 
-              <h1 className="mt-2 text-3xl font-bold tracking-tight text-[#111111] sm:text-4xl">
-                {currentBike.name}
-                <span className="text-[#999999]">.</span>
-              </h1>
+          {/* INFORMASI DAN FORM PEMESANAN */}
+          <div className="min-w-0">
+            <p className="text-[10px] font-bold tracking-[0.2em] text-[#888888]">
+              DETAIL SEPEDA
+            </p>
 
-              {currentBike.description && (
-                <p className="mt-3 max-w-md text-sm leading-7 text-[#777777]">
-                  {currentBike.description}
-                </p>
+            <h1 className="mt-2 text-3xl font-bold tracking-tight text-[#111111] sm:text-4xl">
+              {currentBike.name}
+              <span className="text-[#999999]">.</span>
+            </h1>
+
+            <p className="mt-3 text-xs leading-6 text-[#777777]">
+              {currentBike.description ||
+                'Informasi sepeda belum ditambahkan.'}
+            </p>
+
+            {/* DURASI SEWA */}
+            <section className="mt-6">
+              <div className="flex items-center justify-between gap-2">
+                <h2 className="text-xs font-bold text-[#111111]">
+                  Durasi Sewa
+                </h2>
+
+                <span className="text-[10px] text-[#999999]">
+                  Pilih durasi
+                </span>
+              </div>
+
+              {ratesError ? (
+                <div className="mt-3 border border-red-200 bg-red-50 p-3">
+                  <p className="text-xs text-red-600">
+                    {ratesError}
+                  </p>
+
+                  <button
+                    type="button"
+                    onClick={fetchRates}
+                    className="mt-2 text-[11px] font-semibold text-red-700 underline"
+                  >
+                    Muat ulang durasi
+                  </button>
+                </div>
+              ) : (
+                <div className="mt-3 grid grid-cols-3 gap-2">
+                  {rates.map((rate) => {
+                    const active =
+                      Number(duration) === Number(rate.duration_hours)
+
+                    return (
+                      <button
+                        key={rate.id}
+                        type="button"
+                        onClick={() =>
+                          setDuration(Number(rate.duration_hours))
+                        }
+                        className={`min-h-[42px] rounded-md border px-2 py-2 text-center text-xs font-semibold transition ${
+                          active
+                            ? 'border-[#111111] bg-[#111111] text-white'
+                            : 'border-[#DDDDDD] bg-white text-[#555555] hover:border-[#111111]'
+                        }`}
+                      >
+                        {rate.duration_label}
+                      </button>
+                    )
+                  })}
+                </div>
               )}
+            </section>
 
-              <div className="mt-6 border-t border-[#DDDDDD] pt-5">
-                <p className="text-xs text-[#888888]">
-                  Tarif Penyewaan
-                </p>
-
-                {loadingRates ? (
-                  <p className="mt-2 text-sm text-[#888888]">
-                    Memuat tarif...
-                  </p>
-                ) : rateError ? (
-                  <p className="mt-2 text-sm text-red-600">
-                    Tarif tidak dapat dimuat.
-                  </p>
-                ) : selectedRate ? (
-                  <>
-                    <p className="mt-1 text-2xl font-bold text-[#111111]">
-                      {formatRupiah(rentalPrice)}
-                    </p>
-
-                    <p className="mt-1 text-xs text-[#888888]">
-                      Tarif {dayType === 'weekend' ? 'weekend' : 'weekday'}
-                      {' · '}
-                      {selectedRate.duration_label}
-                      {' · per unit sepeda'}
-                    </p>
-                  </>
-                ) : (
-                  <p className="mt-2 text-sm text-[#888888]">
-                    Tarif untuk durasi ini belum tersedia.
-                  </p>
-                )}
-              </div>
-            </div>
-          </section>
-
-          {/* PEMESANAN */}
-          <section>
-            <p className="text-xs font-bold tracking-[0.2em] text-[#777777]">
-              PEMESANAN
-            </p>
-
-            <h2 className="mt-2 text-2xl font-bold text-[#111111]">
-              Atur Penyewaan
-            </h2>
-
-            <p className="mt-2 text-sm text-[#888888]">
-              Pilih sepeda, tanggal, waktu, dan durasi penyewaan.
-            </p>
-
-            {/* PILIH KATEGORI SEPEDA */}
-            <div className="mt-7">
+            {/* TANGGAL */}
+            <section className="mt-6">
               <div className="flex items-center gap-2">
-                <ShoppingBag size={17} />
+                <CalendarDays size={15} className="text-[#555555]" />
 
-                <h3 className="text-sm font-bold text-[#111111]">
-                  Pilihan Sepeda
-                </h3>
+                <h2 className="text-xs font-bold text-[#111111]">
+                  Tanggal Pengambilan
+                </h2>
               </div>
 
-              <p className="mt-2 text-xs text-[#888888]">
-                Kamu bisa menyewa beberapa jenis sepeda dalam satu pemesanan.
-              </p>
-
-              <div className="mt-4 space-y-3">
-                {bikeRows.map((item) => {
-                  const quantity = Number(cart[item.id] || 0)
-                  const available = getAvailableCount(item.id)
-                  const selected = quantity > 0
-
-                  return (
-                    <div
-                      key={item.id}
-                      className={`flex items-center justify-between gap-3 rounded-lg border p-3 transition ${
-                        selected
-                          ? 'border-[#111111] bg-white'
-                          : 'border-[#DDDDDD] bg-white'
-                      }`}
-                    >
-                      <div className="min-w-0">
-                        <p className="text-sm font-bold text-[#111111]">
-                          {item.name}
-                        </p>
-
-                        <p className="mt-1 text-xs text-[#777777]">
-                          {loadingRates
-                            ? 'Memuat tarif...'
-                            : selectedRate
-                              ? formatRupiah(rentalPrice)
-                              : 'Tarif belum tersedia'}
-                          {' / '}
-                          {durationHours === 24 ? 'hari' : 'durasi'}
-                        </p>
-
-                        <p className="mt-1 text-[10px] text-[#888888]">
-                          {loadingAvailability
-                            ? 'Memeriksa ketersediaan...'
-                            : availabilityError
-                              ? 'Ketersediaan belum diketahui'
-                              : `${available} unit tersedia pada jadwal ini`}
-                        </p>
-                      </div>
-
-                      <div className="flex shrink-0 items-center gap-3">
-                        <button
-                          type="button"
-                          onClick={() =>
-                            handleQuantityChange(item.id, -1)
-                          }
-                          disabled={
-                            quantity === 0 ||
-                            loadingAvailability ||
-                            Boolean(availabilityError)
-                          }
-                          className="flex h-8 w-8 items-center justify-center rounded-full border border-[#DDDDDD] disabled:opacity-30"
-                        >
-                          <Minus size={14} />
-                        </button>
-
-                        <span className="w-4 text-center text-sm font-bold">
-                          {quantity}
-                        </span>
-
-                        <button
-                          type="button"
-                          onClick={() =>
-                            handleQuantityChange(item.id, 1)
-                          }
-                          disabled={
-                            loadingAvailability ||
-                            Boolean(availabilityError) ||
-                            quantity >= available
-                          }
-                          className="flex h-8 w-8 items-center justify-center rounded-full bg-[#111111] text-white disabled:cursor-not-allowed disabled:opacity-30"
-                        >
-                          <Plus size={14} />
-                        </button>
-                      </div>
-                    </div>
-                  )
-                })}
-              </div>
-            </div>
-
-            {/* PILIH TANGGAL */}
-            <div className="mt-8">
-              <div className="mb-3 flex items-center gap-2">
-                <CalendarDays size={17} />
-
-                <h3 className="text-sm font-bold text-[#111111]">
-                  Pilih Tanggal
-                </h3>
-              </div>
-
-              <div className="grid grid-cols-4 gap-2 sm:grid-cols-7">
-                {dates.map((date) => {
+              <div className="mt-3 flex gap-2 overflow-x-auto pb-1">
+                {availableDates.map((date) => {
                   const dateKey = formatDateKey(date)
-                  const selected = selectedDate === dateKey
+                  const active = selectedDate === dateKey
 
                   return (
                     <button
                       key={dateKey}
                       type="button"
-                      onClick={() => handleDateChange(dateKey)}
-                      className={`rounded-lg border px-1 py-3 text-center transition ${
-                        selected
+                      onClick={() => setSelectedDate(dateKey)}
+                      className={`min-w-[57px] flex-1 rounded-md border px-1.5 py-2 text-center transition ${
+                        active
                           ? 'border-[#111111] bg-[#111111] text-white'
-                          : 'border-[#DDDDDD] bg-white text-[#222222] hover:border-[#111111]'
+                          : 'border-[#DDDDDD] bg-white text-[#555555] hover:border-[#111111]'
                       }`}
                     >
-                      <p
-                        className={`text-[10px] ${
-                          selected ? 'text-white/60' : 'text-[#888888]'
-                        }`}
-                      >
-                        {date.toLocaleDateString('id-ID', {
-                          weekday: 'short',
-                        })}
-                      </p>
+                      <span className="block text-[9px]">
+                        {dateKey === getTodayDateKey()
+                          ? 'Hari ini'
+                          : new Intl.DateTimeFormat('id-ID', {
+                              weekday: 'short',
+                            }).format(date)}
+                      </span>
 
-                      <p className="my-1 text-lg font-bold">
+                      <span className="mt-0.5 block text-base font-bold">
                         {date.getDate()}
-                      </p>
+                      </span>
 
-                      <p
-                        className={`text-[10px] ${
-                          selected ? 'text-white/60' : 'text-[#888888]'
-                        }`}
-                      >
-                        {date.toLocaleDateString('id-ID', {
+                      <span className="block text-[9px]">
+                        {new Intl.DateTimeFormat('id-ID', {
                           month: 'short',
-                        })}
-                      </p>
+                        }).format(date)}
+                      </span>
                     </button>
                   )
                 })}
               </div>
 
-              <p className="mt-3 text-xs text-[#888888]">
-                Jenis tarif:{' '}
-                <span className="font-semibold text-[#333333]">
-                  {dayType === 'weekend' ? 'Weekend' : 'Weekday'}
-                </span>
+              <p className="mt-2 text-[10px] text-[#888888]">
+                {formatDate(new Date(`${selectedDate}T12:00:00`))}
               </p>
-            </div>
+            </section>
 
-            {/* PILIH JAM MULAI */}
-            <div className="mt-7">
+            {/* JAM PENGAMBILAN */}
+            <section className="mt-6">
               <div className="flex items-center gap-2">
-                <Clock3 size={17} />
+                <Clock3 size={15} className="text-[#555555]" />
 
-                <h3 className="text-sm font-bold text-[#111111]">
-                  Jam Mulai
-                </h3>
+                <h2 className="text-xs font-bold text-[#111111]">
+                  Jam Pengambilan
+                </h2>
               </div>
 
-              <div className="mt-4 grid grid-cols-3 gap-2 sm:grid-cols-4 md:grid-cols-5">
-                {startHours.map((hour) => {
-                  const selected = selectedStartHour === hour
-                  const disabled = isPastTime(hour)
+              <p className="mt-1.5 text-[10px] leading-5 text-[#999999]">
+                Tersedia pukul 06.00–22.00 WIB. Durasi sewa dapat melewati
+                jam operasional dan tengah malam.
+              </p>
+
+              <div className="mt-3 grid grid-cols-4 gap-2 sm:grid-cols-6">
+                {availableStartHours.map((hour) => {
+                  const time = formatTime(hour)
+                  const active = selectedTime === time
+                  const isPast = isPastStartHour(hour)
 
                   return (
                     <button
                       key={hour}
                       type="button"
-                      disabled={disabled}
-                      onClick={() => handleStartTimeChange(hour)}
-                      className={`rounded-lg border px-2 py-3 text-center transition ${
-                        disabled
-                          ? 'cursor-not-allowed border-[#E5E5E5] bg-[#EEEEEE] text-[#AAAAAA]'
-                          : selected
-                            ? 'border-[#111111] bg-[#111111] text-white'
-                            : 'border-[#DDDDDD] bg-white text-[#222222] hover:border-[#111111]'
+                      disabled={isPast}
+                      onClick={() => setSelectedTime(time)}
+                      className={`min-h-[38px] rounded-md border px-2 py-2 text-[11px] font-semibold transition disabled:cursor-not-allowed disabled:opacity-30 ${
+                        active
+                          ? 'border-[#111111] bg-[#111111] text-white'
+                          : 'border-[#DDDDDD] bg-white text-[#555555] hover:border-[#111111]'
                       }`}
                     >
-                      <p className="text-xs font-bold">
-                        {formatTime(hour)}
-                      </p>
+                      {time}
                     </button>
                   )
                 })}
               </div>
+            </section>
 
-              {availableStartHours.length === 0 && (
-                <p className="mt-3 text-xs text-red-600">
-                  Tidak ada jam mulai yang tersedia untuk hari ini.
-                  Silakan pilih tanggal berikutnya.
-                </p>
-              )}
+            {/* KETERSEDIAAN */}
+            <section className="mt-6 border border-[#DDDDDD] bg-white p-3.5">
+              <div className="flex items-center justify-between gap-3">
+                <h2 className="text-xs font-bold text-[#111111]">
+                  Ketersediaan Sepeda
+                </h2>
 
-              <p className="mt-3 text-[11px] text-[#888888]">
-                Jam operasional pengambilan: 07.00–00.00 WIB.
-              </p>
-            </div>
+                {availabilityLoading && (
+                  <RefreshCw
+                    size={14}
+                    className="animate-spin text-[#777777]"
+                  />
+                )}
+              </div>
 
-            {/* PILIH DURASI */}
-            <div className="mt-7">
-              <h3 className="text-sm font-bold text-[#111111]">
-                Durasi Penyewaan
-              </h3>
+              {availabilityError ? (
+                <div className="mt-2">
+                  <p className="text-xs text-red-600">
+                    {availabilityError}
+                  </p>
 
-              {loadingRates ? (
-                <p className="mt-3 text-sm text-[#888888]">
-                  Memuat pilihan durasi...
-                </p>
-              ) : rateError ? (
-                <p className="mt-3 text-sm text-red-600">
-                  Gagal memuat tarif: {rateError}
-                </p>
-              ) : (
-                <select
-                  value={durationHours}
-                  onChange={(event) =>
-                    handleDurationChange(event.target.value)
-                  }
-                  disabled={availableRates.length === 0}
-                  className="mt-3 w-full rounded-lg border border-[#DDDDDD] bg-white px-4 py-3 text-sm text-[#222222] outline-none focus:border-[#111111] disabled:opacity-50"
-                >
-                  {availableRates.map((rate) => (
-                    <option
-                      key={rate.duration_hours}
-                      value={rate.duration_hours}
-                    >
-                      {rate.duration_label}
-                      {' — '}
-                      {formatRupiah(
-                        dayType === 'weekend'
-                          ? rate.weekend_price
-                          : rate.weekday_price,
-                      )}
-                    </option>
-                  ))}
-                </select>
-              )}
-
-              <p className="mt-2 text-xs text-[#888888]">
-                Waktu selesai: {formatDateTime(endDateTime)}
-              </p>
-
-              {durationHours === 24 && (
-                <p className="mt-1 text-xs text-[#777777]">
-                  Durasi 1 hari dihitung 24 jam penuh sejak waktu pengambilan.
-                </p>
-              )}
-            </div>
-
-            {/* STATUS KETERSEDIAAN */}
-            <div className="mt-6 border-t border-[#DDDDDD] pt-5">
-              {loadingAvailability ? (
-                <div className="flex items-center gap-2 text-sm text-[#777777]">
-                  <RefreshCw size={15} className="animate-spin" />
-                  Memeriksa ketersediaan sepeda...
+                  <button
+                    type="button"
+                    onClick={fetchAvailability}
+                    className="mt-2 text-[10px] font-semibold text-[#111111] underline"
+                  >
+                    Coba periksa kembali
+                  </button>
                 </div>
-              ) : availabilityError ? (
-                <div className="flex items-start gap-2 text-sm text-red-600">
-                  <AlertCircle size={17} className="mt-0.5 shrink-0" />
+              ) : availabilityLoading ? (
+                <p className="mt-2 text-[11px] text-[#888888]">
+                  Memeriksa ketersediaan...
+                </p>
+              ) : !currentAvailability ? (
+                <div className="mt-2">
+                  <p className="text-[11px] text-[#777777]">
+                    Ketersediaan belum dapat dipastikan.
+                  </p>
 
-                  <p>{availabilityError}</p>
+                  <button
+                    type="button"
+                    onClick={fetchAvailability}
+                    className="mt-2 text-[10px] font-semibold underline"
+                  >
+                    Periksa kembali
+                  </button>
                 </div>
-              ) : cartItems.length > 0 && !hasEnoughStock ? (
-                <p className="text-sm text-red-600">
-                  Jumlah sepeda yang dipilih melebihi stok yang tersedia pada jadwal ini.
-                </p>
               ) : (
-                <p className="text-sm text-[#555555]">
-                  {cartItems.length > 0
-                    ? 'Sepeda yang dipilih tersedia pada jadwal ini.'
-                    : 'Tambahkan sepeda untuk melanjutkan pemesanan.'}
-                </p>
+                <div className="mt-2 flex items-center justify-between gap-3">
+                  <div>
+                    <p className="text-xs font-semibold text-[#111111]">
+                      {currentAvailable ? 'Tersedia' : 'Tidak tersedia'}
+                    </p>
+
+                    <p className="mt-0.5 text-[10px] text-[#888888]">
+                      {currentAvailable
+                        ? 'Dapat dipilih untuk jadwal ini.'
+                        : 'Tidak tersedia pada jadwal ini.'}
+                    </p>
+                  </div>
+
+                  <span
+                    className={`rounded px-2 py-1 text-[9px] font-semibold ${
+                      currentAvailable
+                        ? 'bg-[#E8F4E8] text-[#287A36]'
+                        : 'bg-[#FCE8E8] text-[#B42318]'
+                    }`}
+                  >
+                    {currentAvailable ? 'AVAILABLE' : 'UNAVAILABLE'}
+                  </span>
+                </div>
               )}
-            </div>
-          </section>
+            </section>
+          </div>
         </div>
 
-        {/* RINGKASAN PEMESANAN */}
-        <section className="mt-10 border-y border-[#DDDDDD] py-6">
-          <div>
-            <p className="text-xs font-bold tracking-widest text-[#777777]">
-              RINGKASAN PEMESANAN
+        {/* PILIHAN SEPEDA LAIN */}
+        <section className="mt-12 border-t border-[#DDDDDD] pt-7">
+          <div className="flex flex-col justify-between gap-2 sm:flex-row sm:items-end">
+            <div>
+              <p className="text-[10px] font-bold tracking-[0.18em] text-[#999999]">
+                DEROJAH COLLECTION
+              </p>
+
+              <h2 className="mt-1.5 text-xl font-bold text-[#111111]">
+                Pilih Sepeda Lain
+              </h2>
+            </div>
+
+            <p className="text-[10px] text-[#888888]">
+              Kamu dapat memilih lebih dari satu sepeda.
             </p>
+          </div>
 
-            {cartItems.length > 0 ? (
-              <div className="mt-4 space-y-3">
-                {cartItems.map((item) => (
-                  <div
-                    key={item.bike_id}
-                    className="flex justify-between gap-4 text-sm"
+          {availabilityError ? (
+            <p className="mt-5 text-xs text-red-600">
+              Ketersediaan sepeda lain belum dapat diperiksa.
+            </p>
+          ) : (
+            <div className="mt-5 divide-y divide-[#E2E2E2] border-y border-[#E2E2E2]">
+              {bikes.map((bike) => {
+                const selected = selectedBikes.includes(bike.id)
+                const available = isBikeAvailable(bike.id)
+                const isCurrent = bike.id === currentBike.id
+
+                return (
+                  <button
+                    key={bike.id}
+                    type="button"
+                    disabled={available !== true || availabilityLoading}
+                    onClick={() => toggleBike(bike)}
+                    className={`flex w-full items-center gap-3 py-3 text-left transition disabled:cursor-not-allowed disabled:opacity-40 ${
+                      selected ? 'bg-[#EEEEEE]/60' : 'hover:bg-[#F0F0F0]'
+                    }`}
                   >
-                    <span className="text-[#555555]">
-                      {item.name} × {item.quantity}
+                    <div className="h-12 w-14 shrink-0 overflow-hidden rounded-sm bg-[#EAEAEA]">
+                      {bike.image_url ? (
+                        <img
+                          src={bike.image_url}
+                          alt={bike.name}
+                          className="h-full w-full object-cover"
+                        />
+                      ) : (
+                        <div className="flex h-full items-center justify-center text-[#999999]">
+                          <Bike size={21} />
+                        </div>
+                      )}
+                    </div>
+
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-xs font-bold text-[#111111]">
+                        {bike.name}
+                        {isCurrent && (
+                          <span className="ml-1 font-normal text-[#999999]">
+                            (Saat ini)
+                          </span>
+                        )}
+                      </p>
+
+                      <p className="mt-1 text-[10px] text-[#888888]">
+                        {availabilityLoading
+                          ? 'Memeriksa...'
+                          : available === null
+                            ? 'Belum diketahui'
+                            : available
+                              ? 'Tersedia'
+                              : 'Tidak tersedia'}
+                      </p>
+                    </div>
+
+                    <span className="mr-1 text-[10px] text-[#777777]">
+                      {selectedRate
+                        ? formatRupiah(packagePrice)
+                        : '-'}
                     </span>
 
-                    <span className="font-semibold text-[#111111]">
-                      {formatRupiah(item.subtotal)}
+                    <span
+                      className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full ${
+                        selected
+                          ? 'bg-[#111111] text-white'
+                          : 'border border-[#CCCCCC] text-transparent'
+                      }`}
+                    >
+                      {selected && <Check size={13} />}
                     </span>
-                  </div>
-                ))}
-              </div>
-            ) : (
-              <p className="mt-3 text-sm text-[#888888]">
-                Belum ada sepeda yang dipilih.
+                  </button>
+                )
+              })}
+            </div>
+          )}
+
+          {!availabilityLoading &&
+            !availabilityError &&
+            hasMissingAvailability && (
+              <p className="mt-3 text-[10px] leading-5 text-[#999999]">
+                Sebagian sepeda belum memiliki data ketersediaan dari server
+                dan belum dapat dipilih.
               </p>
             )}
+        </section>
 
-            <div className="mt-5 flex flex-col justify-between gap-4 border-t border-[#DDDDDD] pt-5 sm:flex-row sm:items-end">
-              <div>
-                <p className="text-sm font-bold text-[#111111]">
-                  {totalQuantity} Unit Sepeda ·{' '}
-                  {durationHours === 24 ? '1 Hari' : `${durationHours} Jam`}
+        {/* RINGKASAN PEMESANAN */}
+        <section className="mt-10 border border-[#DDDDDD] bg-white p-4 sm:p-5">
+          <div className="flex items-center gap-2 border-b border-[#EEEEEE] pb-3">
+            <ShoppingBag size={16} className="text-[#555555]" />
+
+            <h2 className="text-sm font-bold text-[#111111]">
+              Ringkasan Penyewaan
+            </h2>
+          </div>
+
+          <div className="grid gap-5 pt-4 lg:grid-cols-[1fr_280px]">
+            {/* DETAIL */}
+            <div>
+              <div className="grid grid-cols-2 gap-x-4 gap-y-3 text-[11px] sm:grid-cols-3">
+                <div>
+                  <p className="text-[#999999]">Tanggal</p>
+                  <p className="mt-1 font-semibold text-[#222222]">
+                    {new Intl.DateTimeFormat('id-ID', {
+                      day: 'numeric',
+                      month: 'short',
+                      year: 'numeric',
+                    }).format(new Date(`${selectedDate}T12:00:00`))}
+                  </p>
+                </div>
+
+                <div>
+                  <p className="text-[#999999]">Pengambilan</p>
+                  <p className="mt-1 font-semibold text-[#222222]">
+                    {selectedTime || '-'}
+                  </p>
+                </div>
+
+                <div>
+                  <p className="text-[#999999]">Pengembalian</p>
+                  <p className="mt-1 font-semibold text-[#222222]">
+                    {endDate
+                      ? `${new Intl.DateTimeFormat('id-ID', {
+                          day: 'numeric',
+                          month: 'short',
+                        }).format(new Date(`${endDate}T12:00:00`))}, ${endTime}`
+                      : '-'}
+                  </p>
+                </div>
+
+                <div>
+                  <p className="text-[#999999]">Durasi</p>
+                  <p className="mt-1 font-semibold text-[#222222]">
+                    {packageLabel || '-'}
+                  </p>
+                </div>
+
+                <div>
+                  <p className="text-[#999999]">Jenis tarif</p>
+                  <p className="mt-1 font-semibold text-[#222222]">
+                    {rentalDayType === 'weekend'
+                      ? 'Akhir pekan'
+                      : 'Hari kerja'}
+                  </p>
+                </div>
+
+                <div>
+                  <p className="text-[#999999]">Jumlah sepeda</p>
+                  <p className="mt-1 font-semibold text-[#222222]">
+                    {selectedBikeDetails.length} sepeda
+                  </p>
+                </div>
+              </div>
+
+              <div className="mt-5 border-t border-[#EEEEEE] pt-3">
+                <p className="text-[10px] text-[#999999]">
+                  Sepeda yang dipilih
                 </p>
 
-                <p className="mt-1 text-sm text-[#888888]">
-                  {selectedDate} · {formatTime(selectedStartHour)}
-                  {' – '}
-                  {formatDateTime(endDateTime)}
+                <div className="mt-2 flex flex-wrap gap-1.5">
+                  {selectedBikeDetails.length > 0 ? (
+                    selectedBikeDetails.map((bike) => (
+                      <span
+                        key={bike.id}
+                        className="border border-[#DDDDDD] px-2 py-1 text-[10px] text-[#444444]"
+                      >
+                        {bike.name}
+                      </span>
+                    ))
+                  ) : (
+                    <span className="text-[10px] text-[#999999]">
+                      Belum ada sepeda dipilih.
+                    </span>
+                  )}
+                </div>
+              </div>
+            </div>
+
+            {/* TOTAL HARGA */}
+            <div className="border-t border-[#EEEEEE] pt-4 lg:border-l lg:border-t-0 lg:pl-5 lg:pt-0">
+              <div className="flex items-center justify-between text-[11px]">
+                <span className="text-[#888888]">
+                  Harga per sepeda
+                </span>
+
+                <span className="font-semibold text-[#222222]">
+                  {selectedRate ? formatRupiah(packagePrice) : '-'}
+                </span>
+              </div>
+
+              <div className="mt-3 border-t border-[#EEEEEE] pt-3">
+                <p className="text-[10px] text-[#888888]">
+                  Total biaya sewa
+                </p>
+
+                <p className="mt-1 text-2xl font-bold tracking-tight text-[#111111]">
+                  {formatRupiah(totalPrice)}
                 </p>
               </div>
 
-              <div className="sm:text-right">
-                <p className="text-xs text-[#888888]">
-                  Estimasi Total Biaya
-                </p>
+              <div className="mt-3 space-y-2 text-[11px]">
+                <div className="flex justify-between">
+                  <span className="text-[#888888]">DP 50%</span>
+                  <span className="font-semibold text-[#222222]">
+                    {formatRupiah(dpAmount)}
+                  </span>
+                </div>
 
-                <p className="mt-1 text-2xl font-bold text-[#111111]">
-                  {formatRupiah(estimatedTotal)}
-                </p>
-
-                <p className="mt-1 text-xs text-[#777777]">
-                  Estimasi DP 50%: {formatRupiah(estimatedDp)}
-                </p>
-
-                <p className="mt-1 text-xs text-[#777777]">
-                  Estimasi sisa pembayaran: {formatRupiah(estimatedRemaining)}
-                </p>
+                <div className="flex justify-between">
+                  <span className="text-[#888888]">
+                    Sisa pembayaran
+                  </span>
+                  <span className="font-semibold text-[#222222]">
+                    {formatRupiah(remainingPayment)}
+                  </span>
+                </div>
               </div>
+
+              <button
+                type="button"
+                onClick={handleContinue}
+                disabled={!canContinue}
+                className="mt-5 hidden w-full items-center justify-center gap-2 rounded-md bg-[#111111] px-4 py-3 text-xs font-semibold text-white transition hover:bg-[#333333] disabled:cursor-not-allowed disabled:opacity-40 lg:flex"
+              >
+                {submitting ? (
+                  <>
+                    <RefreshCw size={14} className="animate-spin" />
+                    Memproses...
+                  </>
+                ) : (
+                  <>
+                    Lanjutkan Pemesanan
+                    <ArrowRight size={15} />
+                  </>
+                )}
+              </button>
+
+              <p className="mt-2 hidden text-center text-[9px] text-[#999999] lg:block">
+                Pembayaran DP dilakukan pada tahap berikutnya.
+              </p>
             </div>
           </div>
         </section>
+      </div>
 
-        {/* KONFIRMASI */}
-        <div className="mt-6 flex flex-col items-center">
+      {/* TOMBOL MOBILE */}
+      <div className="fixed inset-x-0 bottom-0 z-40 border-t border-[#DDDDDD] bg-white/95 px-4 py-3 backdrop-blur lg:hidden">
+        <div className="mx-auto flex max-w-6xl items-center justify-between gap-3">
+          <div className="min-w-0">
+            <p className="text-[10px] text-[#888888]">
+              Total penyewaan
+            </p>
+
+            <p className="truncate text-base font-bold text-[#111111]">
+              {formatRupiah(totalPrice)}
+            </p>
+
+            <p className="text-[9px] text-[#999999]">
+              DP {formatRupiah(dpAmount)}
+            </p>
+          </div>
+
           <button
             type="button"
-            disabled={
-              cartItems.length === 0 ||
-              loadingAvailability ||
-              loadingRates ||
-              Boolean(rateError) ||
-              !selectedRate ||
-              !canSelectCurrentSchedule ||
-              Boolean(availabilityError) ||
-              !hasEnoughStock
-            }
-            onClick={handleConfirmBooking}
-            className="flex w-full items-center justify-center gap-3 rounded-full bg-[#111111] px-8 py-4 text-sm font-bold text-white transition hover:bg-[#333333] disabled:cursor-not-allowed disabled:opacity-40 sm:w-auto sm:min-w-[280px]"
+            onClick={handleContinue}
+            disabled={!canContinue}
+            className="flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-md bg-[#111111] px-5 py-3 text-xs font-semibold text-white transition hover:bg-[#333333] disabled:cursor-not-allowed disabled:opacity-40"
           >
-            Lanjutkan Pemesanan
-            <ArrowUpRight size={18} />
+            {submitting ? (
+              <>
+                <RefreshCw size={14} className="animate-spin" />
+                Memproses
+              </>
+            ) : (
+              <>
+                Lanjutkan
+                <ArrowRight size={15} />
+              </>
+            )}
           </button>
-
-          <p className="mt-3 text-xs text-[#888888]">
-            Harga final dan ketersediaan akan divalidasi kembali oleh server.
-          </p>
         </div>
       </div>
     </main>

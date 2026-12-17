@@ -10,7 +10,7 @@ function Navbar() {
 
   const navLinks = [
     { name: 'Beranda', href: '/#home' },
-    { name: 'Pilihan Sepeda', href: '/#bikes' },
+    { name: 'Catalog', href: '/#catalog' },
     { name: 'Cara Penyewaan', href: '/#how-it-works' },
     { name: 'Tentang Kami', href: '/#about' },
   ]
@@ -59,7 +59,7 @@ function Navbar() {
           </Link>
 
           <a
-            href="/#bikes"
+            href="/#catalog"
             className="inline-flex items-center gap-2 whitespace-nowrap rounded-full bg-white px-6 py-3 text-sm font-bold text-[#111111] transition hover:bg-[#DDDDDD]"
           >
             SEWA SEKARANG
@@ -116,7 +116,7 @@ function Navbar() {
 
             {/* TOMBOL SEWA */}
             <a
-              href="/#bikes"
+              href="/#catalog"
               onClick={closeMenu}
               className="mt-1 block rounded-full bg-white px-5 py-3 text-center text-sm font-bold text-[#111111] transition hover:bg-[#DDDDDD]"
             >

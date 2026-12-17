@@ -1,12 +1,11 @@
 
-import { useEffect } from 'react'
+import { useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import {
   ArrowLeft,
   ArrowUpRight,
   Bike,
   CalendarDays,
-  CheckCircle2,
   Clock3,
   CreditCard,
   MessageCircle,
@@ -16,144 +15,80 @@ import {
 
 import logo from '../../assets/logo hitam.png'
 
+const formatRupiah = (amount) =>
+  `Rp${Number(amount || 0).toLocaleString('id-ID')}`
+
+const formatDate = (date) => {
+  if (!date) return '-'
+
+  const parsedDate = new Date(`${date}T00:00:00`)
+
+  if (Number.isNaN(parsedDate.getTime())) return date
+
+  return parsedDate.toLocaleDateString('id-ID', {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+  })
+}
+
 function Payment() {
-  const location = useLocation()
+  const { state: booking } = useLocation()
+  const [qrUnavailable, setQrUnavailable] = useState(false)
 
-  const booking =
-    location.state?.booking ||
-    location.state?.bookingData ||
-    location.state ||
-    {}
+  const items = Array.isArray(booking?.items) ? booking.items : []
 
-  const bike = booking.bike || {}
-  const customer = booking.customer || {}
+  const bookingCode = booking?.bookingCode || '-'
+  const customerName = booking?.customerName || '-'
+  const customerPhone = booking?.customerPhone || '-'
+  const customerEmail = booking?.customerEmail || '-'
 
-  const customerName =
-    booking.customerName ||
-    customer.name ||
-    booking.fullName ||
-    booking.name ||
-    '-'
+  const durationHours = Number(booking?.durationHours || 0)
+  const totalPrice = Number(booking?.totalPrice || 0)
+  const dpAmount = Number(booking?.dpAmount || 0)
+  const remainingPayment = Number(booking?.remainingPayment || 0)
+  const dpPercentage = Number(booking?.dpPercentage || 50)
 
-  const customerPhone =
-    booking.customerPhone ||
-    booking.phoneNumber ||
-    customer.phone ||
-    booking.phone ||
-    '-'
-
-  const customerEmail =
-    booking.customerEmail ||
-    booking.email ||
-    customer.email ||
-    '-'
-
-  const bookingDate =
-    booking.date ||
-    booking.rentalDate ||
-    ''
-
-  const selectedSlots =
-    booking.selectedSlots ||
-    booking.hours ||
-    booking.rentalHours ||
-    []
-
-  const slots = Array.isArray(selectedSlots)
-    ? selectedSlots
-    : []
-
-  const bikeName =
-    bike.name ||
-    booking.bikeName ||
-    'Sepeda Derojah'
-
-  const bikePrice = Number(
-    bike.price ||
-    booking.price ||
-    booking.rentalPrice ||
-    0
+  const isValidBooking = Boolean(
+    booking?.bookingId &&
+    bookingCode !== '-' &&
+    items.length > 0 &&
+    customerName !== '-' &&
+    customerPhone !== '-' &&
+    totalPrice > 0 &&
+    dpAmount > 0,
   )
-
-  const totalHours =
-    slots.length ||
-    Number(booking.duration || booking.totalHours || 0)
-
-  const totalPrice = Number(
-    booking.totalPrice ??
-    booking.totalRental ??
-    booking.total ??
-    bikePrice * totalHours
-  )
-
-  const dpPercentage = Number(booking.dpPercentage || 50)
-
-  const dpAmount = Number(
-    booking.dpAmount ?? Math.ceil(totalPrice * dpPercentage / 100)
-  )
-
-  const remainingAmount = Number(
-    booking.remainingPayment ?? totalPrice - dpAmount
-  )
-
-  const bookingCode =
-    booking.bookingCode ||
-    booking.bookingId ||
-    'KODE-BOOKING-TIDAK-TERSEDIA'
-
-  const formatRupiah = (amount) =>
-    `Rp${Number(amount || 0).toLocaleString('id-ID')}`
-
-  const formatDate = (date) => {
-    if (!date) return '-'
-
-    const parsedDate = new Date(`${date}T00:00:00`)
-
-    if (Number.isNaN(parsedDate.getTime())) {
-      return date
-    }
-
-    return parsedDate.toLocaleDateString('id-ID', {
-      weekday: 'long',
-      day: 'numeric',
-      month: 'long',
-      year: 'numeric',
-    })
-  }
-
-  const rentalTime =
-    slots.length > 0
-      ? slots.join(', ')
-      : booking.rentalTime || '-'
 
   const whatsappNumber = '6289563606037'
 
   const whatsappMessage = `
-Halo Admin DEROJAH, saya ingin mengonfirmasi pembayaran uang muka (DP) untuk pemesanan sepeda.
+Halo Admin DEROJAH, saya ingin mengonfirmasi pembayaran DP pemesanan sepeda.
 
-*INFORMASI PEMESAN*
+*INFORMASI PELANGGAN*
 Nama: ${customerName}
 Nomor Telepon: ${customerPhone}
 Email: ${customerEmail}
 
 *DETAIL PEMESANAN*
 Kode Booking: ${bookingCode}
-Sepeda: ${bikeName}
-Tanggal: ${formatDate(bookingDate)}
-Jam Penyewaan: ${rentalTime}
-Durasi: ${totalHours} jam
+Tanggal Mulai: ${formatDate(booking?.date)}
+Jam Mulai: ${booking?.startTime || '-'}
+Jam Selesai: ${booking?.endTime || '-'}
+Durasi: ${durationHours} jam
 
-*RINCIAN TAGIHAN*
-Harga Sewa: ${formatRupiah(bikePrice)} / jam
+Sepeda:
+${items.map((item, index) => `${index + 1}. ${item.name}`).join('\n')}
+
+*RINCIAN PEMBAYARAN*
 Total Biaya Sewa: ${formatRupiah(totalPrice)}
-Uang Muka (${dpPercentage}%): ${formatRupiah(dpAmount)}
-Sisa Pembayaran: ${formatRupiah(remainingAmount)}
+DP (${dpPercentage}%): ${formatRupiah(dpAmount)}
+Sisa Pembayaran: ${formatRupiah(remainingPayment)}
 
-*STATUS PEMBAYARAN*
-Metode: QRIS
+Metode Pembayaran: QRIS Statis
 Status: Menunggu Verifikasi Admin
 
-Saya telah melakukan pembayaran DP dan akan melampirkan bukti pembayaran pada pesan ini.
+Saya telah melakukan pembayaran DP. Bukti pembayaran akan saya lampirkan pada pesan ini.
 
 Mohon bantu periksa dan konfirmasi pembayaran saya.
 
@@ -163,135 +98,23 @@ Terima kasih.
   const whatsappLink =
     `https://wa.me/${whatsappNumber}?text=${encodeURIComponent(whatsappMessage)}`
 
-  const hasBooking = Boolean(
-    bike.name &&
-    customerName !== '-' &&
-    customerPhone !== '-' &&
-    bookingCode !== 'KODE-BOOKING-TIDAK-TERSEDIA'
-  )
-
-  // Simpan data pesanan agar dapat dicari di halaman Lacak Pesanan.
-  useEffect(() => {
-    if (!hasBooking) return
-
-    try {
-      const savedBookings = JSON.parse(
-        localStorage.getItem('derojahBookings') || '[]'
-      )
-
-      const existingIndex = savedBookings.findIndex(
-        (item) => item.bookingCode === bookingCode
-      )
-
-      const existingBooking =
-        existingIndex >= 0
-          ? savedBookings[existingIndex]
-          : {}
-
-      const bookingRecord = {
-        ...booking,
-        bookingCode,
-        customerName,
-        customerPhone,
-        customerEmail,
-        bike,
-        date: bookingDate,
-        selectedSlots: slots,
-        totalHours,
-        totalPrice,
-        dpAmount,
-        remainingPayment: remainingAmount,
-        paymentMethod: 'QRIS',
-
-        // Pertahankan status yang sudah tersimpan.
-        bookingStatus:
-          existingBooking.bookingStatus ||
-          booking.bookingStatus ||
-          'Menunggu Pembayaran',
-
-        paymentStatus:
-          existingBooking.paymentStatus ||
-          booking.paymentStatus ||
-          'Belum Diverifikasi',
-
-        createdAt:
-          existingBooking.createdAt ||
-          booking.createdAt ||
-          new Date().toISOString(),
-      }
-
-      if (existingIndex >= 0) {
-        savedBookings[existingIndex] = {
-          ...existingBooking,
-          ...bookingRecord,
-        }
-      } else {
-        savedBookings.push(bookingRecord)
-      }
-
-      localStorage.setItem(
-        'derojahBookings',
-        JSON.stringify(savedBookings)
-      )
-    } catch (error) {
-      console.error('Gagal menyimpan data pemesanan:', error)
-    }
-  }, [
-    hasBooking,
-    bookingCode,
-    customerName,
-    customerPhone,
-    customerEmail,
-  ])
-
-  // Mengubah status ketika pelanggan membuka konfirmasi WhatsApp.
-  const handleWhatsAppConfirmation = () => {
-    try {
-      const savedBookings = JSON.parse(
-        localStorage.getItem('derojahBookings') || '[]'
-      )
-
-      const updatedBookings = savedBookings.map((item) => {
-        if (item.bookingCode === bookingCode) {
-          return {
-            ...item,
-            bookingStatus: 'Menunggu Verifikasi Admin',
-            paymentStatus: 'Menunggu Verifikasi',
-            confirmationStartedAt: new Date().toISOString(),
-          }
-        }
-
-        return item
-      })
-
-      localStorage.setItem(
-        'derojahBookings',
-        JSON.stringify(updatedBookings)
-      )
-    } catch (error) {
-      console.error('Gagal memperbarui status pemesanan:', error)
-    }
-  }
-
-  if (!hasBooking) {
+  if (!isValidBooking) {
     return (
-      <main className="flex min-h-screen items-center justify-center bg-[#F5F5F5] px-6 py-20">
+      <main className="flex min-h-screen items-center justify-center bg-[#F5F5F5] px-6">
         <div className="w-full max-w-md rounded-xl border border-[#E5E5E5] bg-white p-8 text-center">
-          <div className="mx-auto mb-5 flex h-16 w-16 items-center justify-center rounded-full bg-[#F0F0F0]">
-            <CreditCard size={28} />
-          </div>
+          <CreditCard size={36} className="mx-auto text-[#555555]" />
 
-          <h1 className="text-2xl font-bold text-[#111111]">
+          <h1 className="mt-5 text-2xl font-bold text-[#111111]">
             Data Pemesanan Tidak Ditemukan
           </h1>
 
           <p className="mt-3 text-sm leading-6 text-[#777777]">
-            Silakan lakukan pemesanan sepeda terlebih dahulu.
+            Silakan lakukan pemesanan kembali untuk melanjutkan pembayaran.
           </p>
 
           <Link
             to="/bikes"
-            className="mt-7 inline-flex items-center gap-2 rounded-full bg-[#111111] px-7 py-3 text-sm font-semibold text-white hover:bg-[#333333]"
+            className="mt-7 inline-flex items-center gap-2 rounded-full bg-[#111111] px-7 py-3 text-sm font-semibold text-white"
           >
             Lihat Daftar Sepeda
             <ArrowUpRight size={17} />
@@ -303,11 +126,8 @@ Terima kasih.
 
   return (
     <main className="min-h-screen bg-[#F5F5F5]">
-
-      {/* HEADER LOGO */}
       <header className="bg-[#111111] px-6 py-5 text-white lg:px-10">
         <div className="mx-auto flex max-w-7xl items-center justify-between">
-
           <Link to="/" className="flex items-center">
             <img
               src={logo}
@@ -317,38 +137,30 @@ Terima kasih.
           </Link>
 
           <Link
-            to="/booking"
-            state={booking}
+            to="/"
             className="flex items-center gap-2 text-sm text-white/70 transition hover:text-white"
           >
             <ArrowLeft size={17} />
-            Kembali ke Pemesanan
+            Kembali ke Beranda
           </Link>
-
         </div>
       </header>
 
       <div className="px-5 pb-20 pt-10 lg:px-10 lg:pt-14">
         <div className="mx-auto max-w-7xl">
-
-          {/* JUDUL HALAMAN */}
           <div className="mb-10">
-            <div className="mb-8">
-              <p className="text-xs font-bold tracking-[0.3em] text-[#888888]">
-                TAHAP PEMBAYARAN
-              </p>
-            </div>
+            <p className="text-xs font-bold tracking-[0.3em] text-[#888888]">
+              TAHAP PEMBAYARAN
+            </p>
 
-            <div className="flex flex-col justify-between gap-5 md:flex-row md:items-end">
-              <div>
-                <h1 className="text-4xl font-bold leading-tight tracking-tight text-[#111111] sm:text-5xl">
-                  SELESAIKAN
-                  <br />
-                  <span className="text-[#999999]">
-                    PEMBAYARANMU.
-                  </span>
-                </h1>
-              </div>
+            <div className="mt-5 flex flex-col justify-between gap-5 md:flex-row md:items-end">
+              <h1 className="text-4xl font-bold leading-tight tracking-tight text-[#111111] sm:text-5xl">
+                SELESAIKAN
+                <br />
+                <span className="text-[#999999]">
+                  PEMBAYARANMU.
+                </span>
+              </h1>
 
               <div className="flex items-center gap-2 text-sm text-[#777777]">
                 <span className="flex h-7 w-7 items-center justify-center rounded-full bg-[#111111] text-xs font-bold text-white">
@@ -360,10 +172,8 @@ Terima kasih.
           </div>
 
           <div className="grid items-start gap-8 lg:grid-cols-[1fr_400px]">
-
-            {/* KOLOM PEMBAYARAN */}
             <div className="space-y-6">
-
+              {/* PEMBAYARAN QRIS */}
               <section className="overflow-hidden rounded-xl border border-[#E5E5E5] bg-white">
                 <div className="border-b border-[#EEEEEE] p-6 sm:p-8">
                   <div className="flex items-center gap-3">
@@ -376,7 +186,7 @@ Terima kasih.
                         Pembayaran QRIS
                       </h2>
                       <p className="text-sm text-[#888888]">
-                        Pindai kode QR untuk membayar uang muka
+                        Pindai QR untuk membayar uang muka
                       </p>
                     </div>
                   </div>
@@ -393,32 +203,37 @@ Terima kasih.
                     </h3>
 
                     <p className="mt-2 text-xs text-[#888888]">
-                      Uang muka sebesar {dpPercentage}% dari total biaya sewa
+                      Uang muka sebesar {dpPercentage}% dari total biaya sewa.
                     </p>
                   </div>
 
-                  {/* TEMPAT GAMBAR QRIS */}
+                  {/* QRIS STATIS */}
                   <div className="mx-auto max-w-sm">
-                    <div className="rounded-xl border-2 border-dashed border-[#CCCCCC] bg-[#FAFAFA] p-6">
-                      <div className="flex aspect-square flex-col items-center justify-center rounded-lg bg-white">
-                        <QrCode
-                          size={100}
-                          strokeWidth={1}
-                          className="text-[#111111]"
+                    {!qrUnavailable ? (
+                      <div className="rounded-xl border border-[#E5E5E5] bg-white p-4">
+                        <img
+                          src="/images/qris-derojah.png"
+                          alt="QRIS DEROJAH"
+                          className="mx-auto aspect-square w-full max-w-[320px] object-contain"
+                          onError={() => setQrUnavailable(true)}
                         />
+                      </div>
+                    ) : (
+                      <div className="flex aspect-square flex-col items-center justify-center rounded-xl border-2 border-dashed border-[#CCCCCC] bg-[#FAFAFA] p-6 text-center">
+                        <QrCode size={64} className="text-[#999999]" />
 
-                        <p className="mt-5 text-sm font-bold tracking-widest text-[#111111]">
-                          QRIS DEROJAH
+                        <p className="mt-5 text-sm font-bold text-[#111111]">
+                          QRIS Belum Tersedia
                         </p>
 
-                        <p className="mt-2 text-center text-xs leading-5 text-[#999999]">
-                          Gambar QRIS resmi akan ditampilkan di area ini.
+                        <p className="mt-2 text-xs leading-5 text-[#888888]">
+                          Gambar QRIS DEROJAH belum dipasang. Silakan hubungi admin untuk informasi pembayaran.
                         </p>
                       </div>
-                    </div>
+                    )}
 
-                    <p className="mt-4 text-center text-xs leading-5 text-[#999999]">
-                      Silakan pindai kode QRIS resmi DEROJAH setelah gambar tersedia.
+                    <p className="mt-4 text-center text-xs leading-5 text-[#888888]">
+                      Gunakan QRIS resmi DEROJAH dan masukkan nominal pembayaran secara manual sesuai jumlah DP.
                     </p>
                   </div>
 
@@ -431,12 +246,12 @@ Terima kasih.
                     <div className="space-y-3">
                       {[
                         'Buka aplikasi pembayaran yang mendukung QRIS.',
-                        'Pindai kode QRIS DEROJAH.',
-                        'Pastikan nominal pembayaran sesuai dengan jumlah DP.',
-                        'Selesaikan pembayaran dan simpan bukti transaksi.',
-                        'Kirim bukti pembayaran melalui WhatsApp DEROJAH.',
+                        'Pindai QRIS DEROJAH.',
+                        'Masukkan nominal sesuai jumlah DP yang tertera.',
+                        'Periksa nominal dan selesaikan pembayaran.',
+                        'Simpan bukti transaksi untuk dikirim ke admin.',
                       ].map((instruction, index) => (
-                        <div key={index} className="flex items-start gap-3">
+                        <div key={instruction} className="flex items-start gap-3">
                           <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#111111] text-[10px] font-bold text-white">
                             {index + 1}
                           </span>
@@ -464,8 +279,7 @@ Terima kasih.
                     </h2>
 
                     <p className="mt-2 text-sm leading-6 text-[#777777]">
-                      Kirim detail pemesanan kepada admin DEROJAH.
-                      Lampirkan bukti pembayaran sebelum mengirim pesan.
+                      Setelah membayar, kirim detail pemesanan dan lampirkan bukti transaksi kepada admin DEROJAH.
                     </p>
                   </div>
                 </div>
@@ -474,7 +288,6 @@ Terima kasih.
                   href={whatsappLink}
                   target="_blank"
                   rel="noopener noreferrer"
-                  onClick={handleWhatsAppConfirmation}
                   className="mt-7 flex w-full items-center justify-center gap-3 rounded-full bg-[#111111] px-6 py-4 text-sm font-bold text-white transition hover:bg-[#333333]"
                 >
                   <MessageCircle size={19} />
@@ -486,8 +299,7 @@ Terima kasih.
                   <ShieldCheck size={17} className="mt-0.5 shrink-0 text-[#777777]" />
 
                   <p className="text-xs leading-5 text-[#999999]">
-                    Jangan lupa lampirkan foto atau screenshot bukti pembayaran.
-                    Status pembayaran akan menunggu verifikasi admin.
+                    Lampirkan bukti pembayaran secara manual di WhatsApp. Status pembayaran tetap menunggu verifikasi admin.
                   </p>
                 </div>
               </section>
@@ -499,8 +311,7 @@ Terima kasih.
                 </h2>
 
                 <p className="mt-2 text-sm leading-6 text-[#777777]">
-                  Kamu dapat melihat apakah pesanan sudah tercatat dan memeriksa
-                  status pemesanan melalui halaman Lacak Pesanan.
+                  Periksa status pemesanan melalui halaman Lacak Pesanan.
                 </p>
 
                 <Link
@@ -513,9 +324,8 @@ Terima kasih.
               </section>
             </div>
 
-            {/* RINGKASAN PESANAN */}
+            {/* RINGKASAN */}
             <aside className="space-y-6 lg:sticky lg:top-8">
-
               <section className="rounded-xl border border-[#E5E5E5] bg-white p-6">
                 <div className="mb-6 flex items-center justify-between gap-3">
                   <h2 className="text-lg font-bold text-[#111111]">
@@ -527,37 +337,30 @@ Terima kasih.
                   </span>
                 </div>
 
-                <div className="flex items-center gap-4 border-b border-[#EEEEEE] pb-6">
-                  <div className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-[#F0F0F0]">
-                    {bike.image ? (
-                      <img
-                        src={bike.image}
-                        alt={bikeName}
-                        className="h-full w-full object-cover"
-                      />
-                    ) : (
-                      <Bike size={28} className="text-[#777777]" />
-                    )}
-                  </div>
+                <div className="space-y-4 border-b border-[#EEEEEE] pb-6">
+                  {items.map((item) => (
+                    <div key={item.bike_id} className="flex items-center gap-3">
+                      <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-lg bg-[#F0F0F0]">
+                        <Bike size={23} className="text-[#777777]" />
+                      </div>
 
-                  <div>
-                    <p className="text-xs text-[#999999]">Sepeda Pilihan</p>
-                    <h3 className="mt-1 font-bold text-[#111111]">
-                      {bikeName}
-                    </h3>
-                    <p className="mt-1 text-xs text-[#888888]">
-                      {formatRupiah(bikePrice)} / jam
-                    </p>
-                  </div>
+                      <div>
+                        <p className="text-xs text-[#999999]">Sepeda</p>
+                        <p className="font-bold text-[#111111]">
+                          {item.name}
+                        </p>
+                      </div>
+                    </div>
+                  ))}
                 </div>
 
                 <div className="space-y-5 py-6">
                   <div className="flex items-start gap-3">
                     <CalendarDays size={18} className="mt-0.5 text-[#888888]" />
                     <div>
-                      <p className="text-xs text-[#999999]">Tanggal Penyewaan</p>
+                      <p className="text-xs text-[#999999]">Tanggal Mulai</p>
                       <p className="mt-1 text-sm font-semibold text-[#111111]">
-                        {formatDate(bookingDate)}
+                        {formatDate(booking.date)}
                       </p>
                     </div>
                   </div>
@@ -565,15 +368,27 @@ Terima kasih.
                   <div className="flex items-start gap-3">
                     <Clock3 size={18} className="mt-0.5 text-[#888888]" />
                     <div>
-                      <p className="text-xs text-[#999999]">Jam Penyewaan</p>
-                      <p className="mt-1 text-sm font-semibold leading-6 text-[#111111]">
-                        {rentalTime}
+                      <p className="text-xs text-[#999999]">Waktu Penyewaan</p>
+                      <p className="mt-1 text-sm font-semibold text-[#111111]">
+                        {booking.startTime} – {booking.endTime}
                       </p>
                       <p className="mt-1 text-xs text-[#999999]">
-                        {totalHours} jam penyewaan
+                        {durationHours} jam penyewaan
                       </p>
                     </div>
                   </div>
+
+                  {booking.endDate && booking.endDate !== booking.date && (
+                    <div className="flex items-start gap-3">
+                      <CalendarDays size={18} className="mt-0.5 text-[#888888]" />
+                      <div>
+                        <p className="text-xs text-[#999999]">Tanggal Selesai</p>
+                        <p className="mt-1 text-sm font-semibold text-[#111111]">
+                          {formatDate(booking.endDate)}
+                        </p>
+                      </div>
+                    </div>
+                  )}
                 </div>
 
                 <div className="border-t border-[#EEEEEE] pt-5">
@@ -614,7 +429,7 @@ Terima kasih.
                   </div>
 
                   <div className="flex justify-between gap-3 text-sm">
-                    <span className="text-[#888888]">Uang Muka ({dpPercentage}%)</span>
+                    <span className="text-[#888888]">DP ({dpPercentage}%)</span>
                     <span className="font-bold text-[#111111]">
                       {formatRupiah(dpAmount)}
                     </span>
@@ -623,7 +438,7 @@ Terima kasih.
                   <div className="flex justify-between gap-3 text-sm">
                     <span className="text-[#888888]">Sisa Pembayaran</span>
                     <span className="font-semibold text-[#111111]">
-                      {formatRupiah(remainingAmount)}
+                      {formatRupiah(remainingPayment)}
                     </span>
                   </div>
                 </div>
@@ -645,11 +460,10 @@ Terima kasih.
               </section>
 
               <div className="flex items-start gap-3 rounded-xl border border-[#E5E5E5] bg-[#EEEEEE] p-5">
-                <CheckCircle2 size={19} className="mt-0.5 shrink-0 text-[#555555]" />
+                <ShieldCheck size={19} className="mt-0.5 shrink-0 text-[#555555]" />
 
                 <p className="text-xs leading-5 text-[#666666]">
-                  Pesanan tersimpan di perangkat ini. Pembayaran tetap
-                  memerlukan pemeriksaan dan verifikasi admin.
+                  Pesanan sudah dibuat di database. Pembayaran tetap berstatus menunggu verifikasi sampai admin memeriksa bukti transaksi.
                 </p>
               </div>
             </aside>

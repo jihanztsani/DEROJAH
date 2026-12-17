@@ -1,5 +1,6 @@
 
-import { NavLink } from 'react-router-dom'
+import { useState } from 'react'
+import { NavLink, useNavigate } from 'react-router-dom'
 import {
   LayoutDashboard,
   ClipboardList,
@@ -9,6 +10,8 @@ import {
   LogOut,
   ChevronRight,
 } from 'lucide-react'
+
+import { supabase } from '../../lib/supabase'
 
 const menuItems = [
   {
@@ -29,10 +32,33 @@ const menuItems = [
   },
 ]
 
-function AdminSidebar({ isOpen, onClose }) {
+function AdminSidebar({ isOpen, onClose, userEmail }) {
+  const navigate = useNavigate()
+  const [loggingOut, setLoggingOut] = useState(false)
+
+  const handleLogout = async () => {
+    if (loggingOut) return
+
+    setLoggingOut(true)
+
+    const { error } = await supabase.auth.signOut()
+
+    if (error) {
+      console.error('Gagal logout:', error)
+      alert('Gagal keluar dari akun. Silakan coba lagi.')
+      setLoggingOut(false)
+      return
+    }
+
+    navigate('/admin/login', { replace: true })
+  }
+
+  const initials = userEmail
+    ? userEmail.slice(0, 2).toUpperCase()
+    : 'AD'
+
   return (
     <>
-      {/* Mobile Overlay */}
       {isOpen && (
         <div
           onClick={onClose}
@@ -40,7 +66,6 @@ function AdminSidebar({ isOpen, onClose }) {
         />
       )}
 
-      {/* Sidebar */}
       <aside
         className={`
           fixed left-0 top-0 z-50 flex h-screen w-[260px]
@@ -50,15 +75,14 @@ function AdminSidebar({ isOpen, onClose }) {
           ${isOpen ? 'translate-x-0' : '-translate-x-full'}
         `}
       >
-        {/* Brand */}
         <div className="flex h-[76px] shrink-0 items-center justify-between border-b border-white/10 px-6">
           <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-lg border border-white/20 bg-white text-lg font-bold text-[#111111] font-['Space_Grotesk']">
+            <div className="flex h-10 w-10 items-center justify-center rounded-lg border border-white/20 bg-white text-lg font-bold text-[#111111]">
               D
             </div>
 
             <div>
-              <h1 className="font-['Space_Grotesk'] text-lg font-bold tracking-wide text-white">
+              <h1 className="text-lg font-bold tracking-wide">
                 DEROJAH
               </h1>
 
@@ -68,7 +92,6 @@ function AdminSidebar({ isOpen, onClose }) {
             </div>
           </div>
 
-          {/* Mobile Close Button */}
           <button
             type="button"
             onClick={onClose}
@@ -79,7 +102,6 @@ function AdminSidebar({ isOpen, onClose }) {
           </button>
         </div>
 
-        {/* Navigation */}
         <div className="flex-1 overflow-y-auto px-4 py-7">
           <p className="mb-4 px-3 text-[10px] font-semibold tracking-[0.18em] text-white/35">
             MAIN MENU
@@ -110,7 +132,6 @@ function AdminSidebar({ isOpen, onClose }) {
                     <>
                       <div className="flex items-center gap-3">
                         <Icon size={19} strokeWidth={1.8} />
-
                         <span className="text-sm font-medium">
                           {item.name}
                         </span>
@@ -126,7 +147,6 @@ function AdminSidebar({ isOpen, onClose }) {
             })}
           </nav>
 
-          {/* Settings */}
           <div className="mt-9">
             <p className="mb-4 px-3 text-[10px] font-semibold tracking-[0.18em] text-white/35">
               PREFERENCES
@@ -146,11 +166,10 @@ function AdminSidebar({ isOpen, onClose }) {
           </div>
         </div>
 
-        {/* Bottom Profile */}
         <div className="shrink-0 border-t border-white/10 p-4">
           <div className="flex items-center gap-3 rounded-lg border border-white/10 bg-white/[0.04] p-3">
             <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white text-sm font-bold text-[#111111]">
-              AD
+              {initials}
             </div>
 
             <div className="min-w-0 flex-1">
@@ -158,16 +177,18 @@ function AdminSidebar({ isOpen, onClose }) {
                 Admin Derojah
               </p>
 
-              <p className="mt-0.5 text-[11px] text-white/40">
-                Administrator
+              <p className="mt-0.5 truncate text-[11px] text-white/40">
+                {userEmail || 'Administrator'}
               </p>
             </div>
 
             <button
               type="button"
+              onClick={handleLogout}
+              disabled={loggingOut}
               aria-label="Sign out"
               title="Sign out"
-              className="rounded-lg p-2 text-white/40 transition hover:bg-white/10 hover:text-white"
+              className="rounded-lg p-2 text-white/40 transition hover:bg-white/10 hover:text-white disabled:cursor-not-allowed disabled:opacity-40"
             >
               <LogOut size={17} />
             </button>
