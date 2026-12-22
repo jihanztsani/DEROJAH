@@ -1,32 +1,32 @@
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { NavLink, useNavigate } from 'react-router-dom'
 import {
   LayoutDashboard,
   ClipboardList,
   Bike,
-  Settings,
   X,
   LogOut,
-  ChevronRight,
+  LoaderCircle,
 } from 'lucide-react'
 
 import { supabase } from '../../lib/supabase'
+import logo from '../../assets/logo hitam.png'
 
 const menuItems = [
   {
-    name: 'Dashboard',
+    name: 'DASHBOARD',
     path: '/admin',
     icon: LayoutDashboard,
     end: true,
   },
   {
-    name: 'Bookings',
+    name: 'PESANAN',
     path: '/admin/bookings',
     icon: ClipboardList,
   },
   {
-    name: 'Bike Management',
+    name: 'KELOLA SEPEDA',
     path: '/admin/bikes',
     icon: Bike,
   },
@@ -34,80 +34,148 @@ const menuItems = [
 
 function AdminSidebar({ isOpen, onClose, userEmail }) {
   const navigate = useNavigate()
+
   const [loggingOut, setLoggingOut] = useState(false)
+  const [adminName, setAdminName] = useState('ADMINISTRATOR')
+  const [email, setEmail] = useState(userEmail || '')
+
+  useEffect(() => {
+    let mounted = true
+
+    const fetchAdminProfile = async () => {
+      try {
+        const {
+          data: { user },
+          error: authError,
+        } = await supabase.auth.getUser()
+
+        if (authError) throw authError
+        if (!user) return
+
+        const { data, error } = await supabase
+          .from('admin_users')
+          .select('full_name, email')
+          .eq('user_id', user.id)
+          .maybeSingle()
+
+        if (error) throw error
+        if (!mounted) return
+
+        setAdminName(
+          (data?.full_name?.trim() || user.email || 'ADMINISTRATOR')
+            .toUpperCase()
+        )
+
+        setEmail((data?.email || user.email || '').toUpperCase())
+      } catch (error) {
+        console.error('Gagal mengambil profil admin:', error)
+      }
+    }
+
+    fetchAdminProfile()
+
+    return () => {
+      mounted = false
+    }
+  }, [userEmail])
+
+  useEffect(() => {
+    const handleEscape = (event) => {
+      if (event.key === 'Escape' && isOpen) {
+        onClose?.()
+      }
+    }
+
+    window.addEventListener('keydown', handleEscape)
+
+    return () => {
+      window.removeEventListener('keydown', handleEscape)
+    }
+  }, [isOpen, onClose])
 
   const handleLogout = async () => {
     if (loggingOut) return
 
+    const confirmed = window.confirm(
+      'APAKAH ANDA YAKIN INGIN KELUAR DARI AKUN ADMIN?'
+    )
+
+    if (!confirmed) return
+
     setLoggingOut(true)
 
-    const { error } = await supabase.auth.signOut()
+    try {
+      const { error } = await supabase.auth.signOut()
+      if (error) throw error
 
-    if (error) {
+      onClose?.()
+      navigate('/admin/login', { replace: true })
+    } catch (error) {
       console.error('Gagal logout:', error)
-      alert('Gagal keluar dari akun. Silakan coba lagi.')
+      alert('GAGAL KELUAR DARI AKUN. SILAKAN COBA LAGI.')
+    } finally {
       setLoggingOut(false)
-      return
     }
-
-    navigate('/admin/login', { replace: true })
   }
 
-  const initials = userEmail
-    ? userEmail.slice(0, 2).toUpperCase()
-    : 'AD'
+  const initials =
+    adminName
+      .trim()
+      .split(/\s+/)
+      .filter(Boolean)
+      .slice(0, 2)
+      .map((word) => word[0])
+      .join('')
+      .toUpperCase() || 'AD'
 
   return (
     <>
+      {/* Overlay Mobile */}
       {isOpen && (
         <div
           onClick={onClose}
-          className="fixed inset-0 z-40 bg-black/50 backdrop-blur-sm lg:hidden"
+          aria-hidden="true"
+          className="fixed inset-0 z-40 bg-black/50 lg:hidden"
         />
       )}
 
+      {/* Sidebar */}
       <aside
+        aria-label="NAVIGASI ADMIN"
         className={`
-          fixed left-0 top-0 z-50 flex h-screen w-[260px]
-          flex-col bg-[#111111] text-white
-          transition-transform duration-300 ease-in-out
+          fixed left-0 top-0 z-50
+          flex h-screen w-[260px] flex-col
+          bg-[#111111] text-white
+          transition-transform duration-300
           lg:translate-x-0
           ${isOpen ? 'translate-x-0' : '-translate-x-full'}
         `}
       >
-        <div className="flex h-[76px] shrink-0 items-center justify-between border-b border-white/10 px-6">
-          <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-lg border border-white/20 bg-white text-lg font-bold text-[#111111]">
-              D
-            </div>
-
-            <div>
-              <h1 className="text-lg font-bold tracking-wide">
-                DEROJAH
-              </h1>
-
-              <p className="text-[10px] font-medium tracking-[0.2em] text-white/40">
-                ADMIN PANEL
-              </p>
-            </div>
-          </div>
+        {/* Logo */}
+        <div className="relative flex h-[76px] shrink-0 items-center justify-center border-b border-white/10 px-6">
+          <img
+            src={logo}
+            alt="LOGO DEROJAH"
+            className="max-h-12 max-w-[170px] object-contain"
+          />
 
           <button
             type="button"
             onClick={onClose}
-            aria-label="Close sidebar"
-            className="rounded-lg p-2 text-white/50 transition hover:bg-white/10 hover:text-white lg:hidden"
+            aria-label="TUTUP SIDEBAR"
+            className="absolute right-4 rounded-lg p-2 text-white/50 hover:bg-white/10 hover:text-white lg:hidden"
           >
             <X size={20} />
           </button>
         </div>
 
+        {/* Navigasi */}
         <div className="flex-1 overflow-y-auto px-4 py-7">
-          <p className="mb-4 px-3 text-[10px] font-semibold tracking-[0.18em] text-white/35">
-            MAIN MENU
+          <p className="mb-4 px-3 text-[10px] font-bold tracking-wider text-white/40">
+            MENU UTAMA
           </p>
 
-          <nav className="space-y-1.5">
+          <nav className="space-y-1">
             {menuItems.map((item) => {
               const Icon = item.icon
 
@@ -118,67 +186,40 @@ function AdminSidebar({ isOpen, onClose, userEmail }) {
                   end={item.end}
                   onClick={onClose}
                   className={({ isActive }) => `
-                    group flex items-center justify-between
-                    rounded-lg px-3.5 py-3
-                    transition-all duration-200
+                    flex items-center gap-3 rounded-lg px-3.5 py-3
+                    transition
                     ${
                       isActive
                         ? 'bg-white text-[#111111]'
-                        : 'text-white/55 hover:bg-white/10 hover:text-white'
+                        : 'text-white/60 hover:bg-white/10 hover:text-white'
                     }
                   `}
                 >
-                  {({ isActive }) => (
-                    <>
-                      <div className="flex items-center gap-3">
-                        <Icon size={19} strokeWidth={1.8} />
-                        <span className="text-sm font-medium">
-                          {item.name}
-                        </span>
-                      </div>
+                  <Icon size={19} strokeWidth={2} />
 
-                      {isActive && (
-                        <ChevronRight size={16} strokeWidth={2} />
-                      )}
-                    </>
-                  )}
+                  <span className="text-xs font-bold tracking-wide">
+                    {item.name}
+                  </span>
                 </NavLink>
               )
             })}
           </nav>
-
-          <div className="mt-9">
-            <p className="mb-4 px-3 text-[10px] font-semibold tracking-[0.18em] text-white/35">
-              PREFERENCES
-            </p>
-
-            <div className="flex cursor-not-allowed items-center gap-3 rounded-lg px-3.5 py-3 text-white/30">
-              <Settings size={19} strokeWidth={1.8} />
-
-              <span className="text-sm font-medium">
-                Settings
-              </span>
-
-              <span className="ml-auto rounded-md border border-white/10 px-2 py-1 text-[9px] font-medium text-white/35">
-                SOON
-              </span>
-            </div>
-          </div>
         </div>
 
+        {/* Identitas Admin */}
         <div className="shrink-0 border-t border-white/10 p-4">
-          <div className="flex items-center gap-3 rounded-lg border border-white/10 bg-white/[0.04] p-3">
+          <div className="flex items-center gap-3 rounded-lg p-2">
             <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white text-sm font-bold text-[#111111]">
               {initials}
             </div>
 
             <div className="min-w-0 flex-1">
-              <p className="truncate text-sm font-semibold text-white">
-                Admin Derojah
+              <p className="truncate text-xs font-bold tracking-wide text-white">
+                {adminName}
               </p>
 
-              <p className="mt-0.5 truncate text-[11px] text-white/40">
-                {userEmail || 'Administrator'}
+              <p className="mt-1 truncate text-[9px] font-bold tracking-wide text-white/40">
+                {email || 'ADMINISTRATOR'}
               </p>
             </div>
 
@@ -186,16 +227,20 @@ function AdminSidebar({ isOpen, onClose, userEmail }) {
               type="button"
               onClick={handleLogout}
               disabled={loggingOut}
-              aria-label="Sign out"
-              title="Sign out"
-              className="rounded-lg p-2 text-white/40 transition hover:bg-white/10 hover:text-white disabled:cursor-not-allowed disabled:opacity-40"
+              aria-label="KELUAR DARI AKUN"
+              title="KELUAR"
+              className="rounded-lg p-2 text-white/50 transition hover:bg-white/10 hover:text-white disabled:opacity-40"
             >
-              <LogOut size={17} />
+              {loggingOut ? (
+                <LoaderCircle size={17} className="animate-spin" />
+              ) : (
+                <LogOut size={17} />
+              )}
             </button>
           </div>
 
-          <p className="mt-4 text-center text-[10px] text-white/25">
-            © 2026 Derojah. All rights reserved.
+          <p className="mt-4 text-center text-[9px] font-bold tracking-wide text-white/25">
+            © 2026 DEROJAH. HAK CIPTA DILINDUNGI.
           </p>
         </div>
       </aside>

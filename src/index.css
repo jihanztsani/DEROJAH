@@ -24,14 +24,14 @@ body {
   font-family: "Allerta Stencil", sans-serif;
 }
 
-/* Apply font to all common elements */
+/* Font halaman publik */
 *,
 *::before,
 *::after {
   font-family: "Allerta Stencil", sans-serif;
 }
 
-/* Form elements */
+/* Form halaman publik */
 input,
 textarea,
 select,
@@ -39,7 +39,39 @@ button {
   font-family: "Allerta Stencil", sans-serif;
 }
 
-/* Remove default button font differences */
 button {
   cursor: pointer;
+}
+
+/* ========================================
+   DEROJAH ADMIN - ARVO TYPOGRAPHY
+======================================== */
+
+.admin-panel,
+.admin-panel *,
+.admin-panel *::before,
+.admin-panel *::after {
+  font-family: "Arvo", serif !important;
+  font-synthesis: none;
+}
+
+/* Font utama admin */
+.admin-panel {
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* Form admin */
+.admin-panel input,
+.admin-panel textarea,
+.admin-panel select,
+.admin-panel button {
+  font-family: "Arvo", serif !important;
+}
+
+/* Judul admin */
+.admin-panel h1,
+.admin-panel h2,
+.admin-panel h3 {
+  font-weight: 700;
 }

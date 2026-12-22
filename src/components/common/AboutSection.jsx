@@ -1,5 +1,5 @@
-
 import { ArrowUpRight, Bike, Compass, Sparkles } from 'lucide-react'
+import katalogImage from '../../assets/katalog.png'
 
 const features = [
   {
@@ -33,8 +33,8 @@ function AboutSection() {
           {/* Image */}
           <div className="overflow-hidden rounded-xl">
             <img
-              src="https://images.unsplash.com/photo-1517649763962-0c623066013b?auto=format&fit=crop&w=1200&q=85"
-              alt="Aktivitas bersepeda"
+              src={katalogImage}
+              alt="Katalog sepeda DEROJAH"
               className="h-[420px] w-full object-cover transition duration-700 hover:scale-105 md:h-[540px]"
             />
           </div>
@@ -60,8 +60,8 @@ function AboutSection() {
             </p>
 
             <p className="mt-4 text-base leading-8 text-[#666666]">
-              Mau keliling kota pekanbaru, nongkrong bareng teman, mencari
-              suasana baru, atau sekadar menikmati jalanan?
+              Mau keliling Kota Pekanbaru, nongkrong bareng teman,
+              mencari suasana baru, atau sekadar menikmati jalanan?
               Derojah siap jadi bagian dari setiap perjalananmu.
               Karena sepeda bukan cuma soal perjalanan,
               tetapi juga tentang gaya dan cerita yang kamu bawa.

@@ -117,7 +117,10 @@ function AdminLayout() {
 
       if (authError) throw authError
 
-      const { data: userData } = await supabase.auth.getUser()
+      const { data: userData, error: userError } =
+        await supabase.auth.getUser()
+
+      if (userError) throw userError
 
       const { error: updateError } = await supabase
         .from('admin_users')
@@ -158,7 +161,9 @@ function AdminLayout() {
       <Navigate
         to="/admin/login"
         replace
-        state={{ message: 'Akun ini tidak memiliki akses administrator.' }}
+        state={{
+          message: 'Akun ini tidak memiliki akses administrator.',
+        }}
       />
     )
   }
@@ -169,6 +174,7 @@ function AdminLayout() {
         <p className="text-sm text-red-600">
           Gagal memverifikasi akses administrator.
         </p>
+
         <button
           onClick={() => window.location.reload()}
           className="text-sm font-medium underline"
@@ -180,7 +186,7 @@ function AdminLayout() {
   }
 
   return (
-    <div className="min-h-screen bg-[#F5F5F5]">
+    <div className="admin-panel min-h-screen bg-[#F5F5F5]">
       <AdminSidebar
         isOpen={sidebarOpen}
         onClose={() => setSidebarOpen(false)}
@@ -188,7 +194,9 @@ function AdminLayout() {
       />
 
       <div className="min-h-screen lg:pl-[260px]">
-        <AdminHeader onMenuClick={() => setSidebarOpen(true)} />
+        <AdminHeader
+          onMenuClick={() => setSidebarOpen(true)}
+        />
 
         <main className="min-h-[calc(100vh-76px)] p-5 md:p-8">
           <Outlet />
@@ -217,11 +225,15 @@ function AdminLayout() {
               </div>
             )}
 
-            <form onSubmit={handleChangePassword} className="mt-6 space-y-4">
+            <form
+              onSubmit={handleChangePassword}
+              className="mt-6 space-y-4"
+            >
               <div>
                 <label className="mb-2 block text-sm font-medium text-gray-700">
                   Password Baru
                 </label>
+
                 <input
                   type="password"
                   value={newPassword}
@@ -238,6 +250,7 @@ function AdminLayout() {
                 <label className="mb-2 block text-sm font-medium text-gray-700">
                   Konfirmasi Password
                 </label>
+
                 <input
                   type="password"
                   value={confirmPassword}
