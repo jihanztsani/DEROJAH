@@ -5,6 +5,7 @@ import {
   LayoutDashboard,
   ClipboardList,
   Bike,
+  ChartColumn,
   X,
   LogOut,
   LoaderCircle,
@@ -29,6 +30,11 @@ const menuItems = [
     name: 'KELOLA SEPEDA',
     path: '/admin/bikes',
     icon: Bike,
+  },
+  {
+    name: 'REKAPITULASI SEPEDA',
+    path: '/admin/bike-revenue',
+    icon: ChartColumn,
   },
 ]
 
@@ -130,7 +136,6 @@ function AdminSidebar({ isOpen, onClose, userEmail }) {
 
   return (
     <>
-      {/* Overlay Mobile */}
       {isOpen && (
         <div
           onClick={onClose}
@@ -139,7 +144,6 @@ function AdminSidebar({ isOpen, onClose, userEmail }) {
         />
       )}
 
-      {/* Sidebar */}
       <aside
         aria-label="NAVIGASI ADMIN"
         className={`
@@ -151,7 +155,6 @@ function AdminSidebar({ isOpen, onClose, userEmail }) {
           ${isOpen ? 'translate-x-0' : '-translate-x-full'}
         `}
       >
-        {/* Logo */}
         <div className="relative flex h-[76px] shrink-0 items-center justify-center border-b border-white/10 px-6">
           <img
             src={logo}
@@ -169,7 +172,6 @@ function AdminSidebar({ isOpen, onClose, userEmail }) {
           </button>
         </div>
 
-        {/* Navigasi */}
         <div className="flex-1 overflow-y-auto px-4 py-7">
           <p className="mb-4 px-3 text-[10px] font-bold tracking-wider text-white/40">
             MENU UTAMA
@@ -206,7 +208,6 @@ function AdminSidebar({ isOpen, onClose, userEmail }) {
           </nav>
         </div>
 
-        {/* Identitas Admin */}
         <div className="shrink-0 border-t border-white/10 p-4">
           <div className="flex items-center gap-3 rounded-lg p-2">
             <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white text-sm font-bold text-[#111111]">

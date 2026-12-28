@@ -193,7 +193,7 @@ function Booking() {
       return
     }
 
-    if (!/^[0-9+()\-\s]{8,20}$/.test(customerPhone.trim())) {
+    if (!/^[0-9+()\-\\s]{8,20}$/.test(customerPhone.trim())) {
       setSubmitError('Format nomor telepon tidak valid.')
       return
     }
@@ -499,13 +499,16 @@ function Booking() {
                 </p>
               </div>
 
-              {/* EMAIL */}
+              {/* EMAIL (OPSIONAL) */}
               <div>
                 <label
                   htmlFor="customerEmail"
                   className="mb-2 block text-sm font-semibold text-[#222222]"
                 >
-                  Alamat Email
+                  Alamat Email{' '}
+                  <span className="font-normal text-[#999999]">
+                    (Opsional)
+                  </span>
                 </label>
 
                 <div className="relative">
@@ -521,12 +524,16 @@ function Booking() {
                     onChange={(event) =>
                       setCustomerEmail(event.target.value)
                     }
-                    placeholder="Masukkan alamat email"
+                    placeholder="Masukkan alamat email (jika ada)"
                     maxLength={254}
                     disabled={submitting || submissionLocked}
                     className="w-full rounded-lg border border-[#DDDDDD] bg-white py-3.5 pl-11 pr-4 text-sm text-[#111111] outline-none transition placeholder:text-[#AAAAAA] focus:border-[#111111] focus:ring-1 focus:ring-[#111111] disabled:bg-[#EEEEEE]"
                   />
                 </div>
+
+                <p className="mt-2 text-xs text-[#888888]">
+                  Email tidak wajib diisi. Nomor telepon digunakan sebagai kontak utama pemesanan.
+                </p>
               </div>
 
               {submitError && (
@@ -807,7 +814,7 @@ function Booking() {
                   </span>
                 </div>
 
-                {customerEmail && (
+                {customerEmail.trim() && (
                   <div className="flex justify-between gap-3">
                     <span className="text-[#888888]">Email</span>
                     <span className="max-w-[60%] break-all text-right font-semibold text-[#222222]">

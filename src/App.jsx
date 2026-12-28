@@ -18,12 +18,12 @@ import AdminLayout from './components/layout/AdminLayout'
 import Dashboard from './pages/admin/Dashboard'
 import BikeManagement from './pages/admin/BikeManagement'
 import Bookings from './pages/admin/Bookings'
+import BikeRevenue from './pages/admin/BikeRevenue'
 
 function App() {
   return (
     <BrowserRouter>
       <Routes>
-
         {/* CUSTOMER WEBSITE */}
         <Route path="/" element={<Home />} />
         <Route path="/bikes" element={<Bikes />} />
@@ -42,8 +42,8 @@ function App() {
           <Route index element={<Dashboard />} />
           <Route path="bookings" element={<Bookings />} />
           <Route path="bikes" element={<BikeManagement />} />
+          <Route path="bike-revenue" element={<BikeRevenue />} />
         </Route>
-
       </Routes>
     </BrowserRouter>
   )

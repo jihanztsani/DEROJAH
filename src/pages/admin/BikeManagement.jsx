@@ -12,6 +12,7 @@ import {
   AlertCircle,
   Trash2,
 } from 'lucide-react'
+
 import { supabase } from '../../lib/supabase'
 
 const BUCKET_NAME = 'bike-images'
@@ -34,6 +35,7 @@ const createSlug = (value) =>
 function BikeManagement() {
   const [bikes, setBikes] = useState([])
   const [search, setSearch] = useState('')
+
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
   const [deletingId, setDeletingId] = useState(null)
@@ -43,50 +45,65 @@ function BikeManagement() {
 
   const [modalOpen, setModalOpen] = useState(false)
   const [editingBike, setEditingBike] = useState(null)
+
   const [form, setForm] = useState(emptyForm)
   const [imagePreview, setImagePreview] = useState('')
 
   const fileInputRef = useRef(null)
   const previewUrlRef = useRef('')
 
-  // Mengambil sepeda aktif
+  // ==========================================
+  // MENGAMBIL DATA SEPEDA
+  // ==========================================
+
   const fetchBikes = useCallback(async () => {
     setLoading(true)
     setPageError('')
 
-    const { data, error } = await supabase
-      .from('bikes')
-      .select(`
-        id,
-        name,
-        slug,
-        description,
-        image_url,
-        sort_order
-      `)
-      .eq('is_active', true)
-      .order('sort_order', { ascending: true })
+    try {
+      const { data, error } = await supabase
+        .from('bikes')
+        .select(`
+          id,
+          name,
+          slug,
+          description,
+          image_url,
+          sort_order
+        `)
+        .eq('is_active', true)
+        .order('sort_order', { ascending: true })
+        .order('name', { ascending: true })
 
-    if (error) {
-      setPageError(error.message)
-      setBikes([])
-    } else {
+      if (error) throw error
+
       setBikes(data || [])
+    } catch (error) {
+      setPageError(
+        error.message || 'Gagal mengambil data sepeda.'
+      )
+      setBikes([])
+    } finally {
+      setLoading(false)
     }
-
-    setLoading(false)
   }, [])
 
   useEffect(() => {
     fetchBikes()
   }, [fetchBikes])
 
-  // Pencarian
+  // ==========================================
+  // PENCARIAN
+  // ==========================================
+
   const filteredBikes = bikes.filter((bike) =>
-    bike.name.toLowerCase().includes(search.toLowerCase())
+    bike.name.toLowerCase().includes(search.toLowerCase().trim())
   )
 
-  // Membersihkan preview
+  // ==========================================
+  // MEMBERSIHKAN PREVIEW FOTO
+  // ==========================================
+
   const clearPreview = () => {
     if (previewUrlRef.current) {
       URL.revokeObjectURL(previewUrlRef.current)
@@ -94,9 +111,13 @@ function BikeManagement() {
     }
   }
 
-  // Modal tambah
+  // ==========================================
+  // MEMBUKA MODAL TAMBAH
+  // ==========================================
+
   const openAddModal = () => {
     clearPreview()
+
     setEditingBike(null)
     setForm(emptyForm)
     setImagePreview('')
@@ -108,9 +129,13 @@ function BikeManagement() {
     }
   }
 
-  // Modal ubah
+  // ==========================================
+  // MEMBUKA MODAL EDIT
+  // ==========================================
+
   const openEditModal = (bike) => {
     clearPreview()
+
     setEditingBike(bike)
 
     setForm({
@@ -129,11 +154,15 @@ function BikeManagement() {
     }
   }
 
-  // Menutup modal
+  // ==========================================
+  // MENUTUP MODAL
+  // ==========================================
+
   const closeModal = () => {
     if (saving) return
 
     clearPreview()
+
     setModalOpen(false)
     setEditingBike(null)
     setForm(emptyForm)
@@ -145,9 +174,13 @@ function BikeManagement() {
     }
   }
 
-  // Memilih foto
+  // ==========================================
+  // MEMILIH FOTO
+  // ==========================================
+
   const handleImageChange = (event) => {
     const file = event.target.files?.[0]
+
     if (!file) return
 
     const allowedTypes = [
@@ -157,13 +190,17 @@ function BikeManagement() {
     ]
 
     if (!allowedTypes.includes(file.type)) {
-      setFormError('Format foto harus JPG, PNG, atau WEBP.')
+      setFormError(
+        'Format foto harus JPG, PNG, atau WEBP.'
+      )
+
       event.target.value = ''
       return
     }
 
     if (file.size > MAX_IMAGE_SIZE) {
       setFormError('Ukuran foto maksimal 5 MB.')
+
       event.target.value = ''
       return
     }
@@ -171,6 +208,7 @@ function BikeManagement() {
     clearPreview()
 
     const previewUrl = URL.createObjectURL(file)
+
     previewUrlRef.current = previewUrl
 
     setForm((prev) => ({
@@ -182,7 +220,10 @@ function BikeManagement() {
     setFormError('')
   }
 
-  // Upload foto ke Supabase
+  // ==========================================
+  // UPLOAD FOTO KE SUPABASE STORAGE
+  // ==========================================
+
   const uploadBikeImage = async (file, slug) => {
     const extension =
       file.name.split('.').pop()?.toLowerCase() || 'jpg'
@@ -206,30 +247,125 @@ function BikeManagement() {
     return data.publicUrl
   }
 
-  // Menghapus foto yang baru diunggah jika penyimpanan gagal
+  // ==========================================
+  // MENGHAPUS FOTO JIKA PROSES GAGAL
+  // ==========================================
+
   const removeUploadedImage = async (imageUrl) => {
     if (!imageUrl) return
 
-    const marker = `/storage/v1/object/public/${BUCKET_NAME}/`
-    const filePath = imageUrl.split(marker)[1]
+    try {
+      const marker =
+        `/storage/v1/object/public/${BUCKET_NAME}/`
 
-    if (!filePath) return
+      const filePath = imageUrl.split(marker)[1]
 
-    await supabase.storage
-      .from(BUCKET_NAME)
-      .remove([decodeURIComponent(filePath)])
+      if (!filePath) return
+
+      await supabase.storage
+        .from(BUCKET_NAME)
+        .remove([decodeURIComponent(filePath)])
+    } catch (error) {
+      console.error('Gagal membersihkan foto:', error)
+    }
   }
 
-  // Tambah dan ubah sepeda
+  // ==========================================
+  // MEMERIKSA SLUG DUPLIKAT
+  // ==========================================
+
+  const checkDuplicateSlug = async (slug) => {
+    let query = supabase
+      .from('bikes')
+      .select('id')
+      .eq('slug', slug)
+
+    if (editingBike) {
+      query = query.neq('id', editingBike.id)
+    }
+
+    const { data, error } = await query.maybeSingle()
+
+    if (error) throw error
+
+    if (data) {
+      throw new Error('Nama sepeda sudah digunakan.')
+    }
+  }
+
+  // ==========================================
+  // MENGAMBIL SORT ORDER TERBESAR
+  // ==========================================
+
+  const getNextSortOrder = async () => {
+    const { data, error } = await supabase
+      .from('bikes')
+      .select('sort_order')
+      .order('sort_order', { ascending: false })
+      .limit(1)
+      .maybeSingle()
+
+    if (error) throw error
+
+    return Number(data?.sort_order || 0) + 1
+  }
+
+  // ==========================================
+  // VERIFIKASI UNIT OTOMATIS
+  // ==========================================
+
+  const verifyCreatedUnit = async (bikeId) => {
+    const { data, error } = await supabase
+      .from('bike_units')
+      .select('id, unit_code, status')
+      .eq('bike_id', bikeId)
+      .limit(1)
+      .maybeSingle()
+
+    if (error) {
+      throw new Error(
+        `Sepeda tersimpan, tetapi unit belum dapat diverifikasi: ${error.message}`
+      )
+    }
+
+    if (!data) {
+      throw new Error(
+        'Sepeda tersimpan, tetapi unit otomatis belum ditemukan. Hubungi pengelola sistem.'
+      )
+    }
+
+    if (data.status !== 'available') {
+      throw new Error(
+        `Unit berhasil dibuat, tetapi statusnya ${data.status}. Periksa inventaris sepeda.`
+      )
+    }
+
+    return data
+  }
+
+  // ==========================================
+  // TAMBAH DAN UBAH SEPEDA
+  // ==========================================
+
   const handleSubmit = async (event) => {
     event.preventDefault()
 
     if (saving) return
 
     const name = form.name.trim()
+    const description = form.description.trim()
 
     if (!name) {
       setFormError('Nama sepeda wajib diisi.')
+      return
+    }
+
+    const slug = createSlug(name)
+
+    if (!slug) {
+      setFormError(
+        'Nama sepeda tidak dapat dijadikan slug.'
+      )
       return
     }
 
@@ -242,33 +378,13 @@ function BikeManagement() {
     setFormError('')
 
     let uploadedImageUrl = null
+    let bikeInserted = false
 
     try {
-      const slug = createSlug(name)
+      // Periksa nama/slug duplikat
+      await checkDuplicateSlug(slug)
 
-      if (!slug) {
-        throw new Error('Nama sepeda tidak dapat dijadikan slug.')
-      }
-
-      // Memeriksa slug duplikat
-      let slugQuery = supabase
-        .from('bikes')
-        .select('id')
-        .eq('slug', slug)
-
-      if (editingBike) {
-        slugQuery = slugQuery.neq('id', editingBike.id)
-      }
-
-      const { data: existingBike, error: slugError } =
-        await slugQuery.maybeSingle()
-
-      if (slugError) throw slugError
-
-      if (existingBike) {
-        throw new Error('Nama sepeda sudah digunakan.')
-      }
-
+      // Upload foto baru jika dipilih
       let imageUrl = form.image_url || null
 
       if (form.imageFile) {
@@ -280,38 +396,71 @@ function BikeManagement() {
         imageUrl = uploadedImageUrl
       }
 
-      // Harga dikelola melalui rental_rates
+      // Data sepeda
       const bikeData = {
         name,
         slug,
-        description: form.description.trim() || null,
+        description: description || null,
         image_url: imageUrl,
       }
 
-      let result
+      // ========================================
+      // EDIT SEPEDA
+      // ========================================
 
       if (editingBike) {
-        result = await supabase
+        const { error } = await supabase
           .from('bikes')
           .update(bikeData)
           .eq('id', editingBike.id)
-      } else {
-        result = await supabase
-          .from('bikes')
-          .insert({
-            ...bikeData,
-            is_active: true,
-            sort_order: bikes.length + 1,
-          })
+
+        if (error) throw error
       }
 
-      if (result.error) throw result.error
+      // ========================================
+      // TAMBAH SEPEDA
+      // ========================================
+
+      else {
+        const nextSortOrder = await getNextSortOrder()
+
+        const { data: insertedBike, error: insertError } =
+          await supabase
+            .from('bikes')
+            .insert({
+              ...bikeData,
+              is_active: true,
+              sort_order: nextSortOrder,
+            })
+            .select('id, name')
+            .single()
+
+        if (insertError) throw insertError
+
+        if (!insertedBike?.id) {
+          throw new Error(
+            'Data sepeda tidak berhasil dikonfirmasi.'
+          )
+        }
+
+        bikeInserted = true
+
+        // Trigger Supabase otomatis membuat bike_unit.
+        // Tidak melakukan insert unit lagi dari React.
+        await verifyCreatedUnit(insertedBike.id)
+      }
+
+      // ========================================
+      // BERHASIL
+      // ========================================
 
       clearPreview()
+
       setModalOpen(false)
       setEditingBike(null)
       setForm(emptyForm)
       setImagePreview('')
+      setFormError('')
 
       if (fileInputRef.current) {
         fileInputRef.current.value = ''
@@ -319,17 +468,24 @@ function BikeManagement() {
 
       await fetchBikes()
     } catch (error) {
-      if (uploadedImageUrl) {
+      // Jangan hapus foto jika sepeda sudah tersimpan.
+      // Ini mencegah image_url menjadi rusak.
+      if (uploadedImageUrl && !bikeInserted) {
         await removeUploadedImage(uploadedImageUrl)
       }
 
-      setFormError(error.message || 'Gagal menyimpan sepeda.')
+      setFormError(
+        error.message || 'Gagal menyimpan data sepeda.'
+      )
     } finally {
       setSaving(false)
     }
   }
 
-  // Hapus sepeda (soft delete)
+  // ==========================================
+  // HAPUS SEPEDA (SOFT DELETE)
+  // ==========================================
+
   const handleDelete = async (bike) => {
     const confirmed = window.confirm(
       `Apakah kamu yakin ingin menghapus sepeda "${bike.name}"? Sepeda tidak akan tampil lagi di katalog aktif.`
@@ -340,24 +496,34 @@ function BikeManagement() {
     setDeletingId(bike.id)
     setPageError('')
 
-    const { error } = await supabase
-      .from('bikes')
-      .update({ is_active: false })
-      .eq('id', bike.id)
+    try {
+      const { error } = await supabase
+        .from('bikes')
+        .update({
+          is_active: false,
+        })
+        .eq('id', bike.id)
 
-    if (error) {
-      setPageError(`Gagal menghapus sepeda: ${error.message}`)
-    } else {
+      if (error) throw error
+
       await fetchBikes()
+    } catch (error) {
+      setPageError(
+        `Gagal menghapus sepeda: ${error.message}`
+      )
+    } finally {
+      setDeletingId(null)
     }
-
-    setDeletingId(null)
   }
+
+  // ==========================================
+  // TAMPILAN
+  // ==========================================
 
   return (
     <div className="mx-auto max-w-7xl space-y-7">
 
-      {/* Header */}
+      {/* HEADER */}
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
         <div>
           <p className="text-xs font-semibold tracking-[0.2em] text-[#777777]">
@@ -383,7 +549,7 @@ function BikeManagement() {
         </button>
       </div>
 
-      {/* Total sepeda */}
+      {/* TOTAL SEPEDA */}
       <div className="rounded-2xl border border-[#E5E5E5] bg-white p-5">
         <p className="text-xs font-medium text-[#888888]">
           Total Sepeda
@@ -394,7 +560,7 @@ function BikeManagement() {
         </p>
       </div>
 
-      {/* Error */}
+      {/* ERROR */}
       {pageError && (
         <div className="flex items-start gap-3 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
           <AlertCircle size={18} className="mt-0.5 shrink-0" />
@@ -402,7 +568,7 @@ function BikeManagement() {
         </div>
       )}
 
-      {/* Pencarian */}
+      {/* PENCARIAN */}
       <div className="relative w-full sm:max-w-sm">
         <Search
           size={18}
@@ -418,7 +584,7 @@ function BikeManagement() {
         />
       </div>
 
-      {/* Daftar sepeda */}
+      {/* DAFTAR SEPEDA */}
       {loading ? (
         <div className="flex flex-col items-center justify-center rounded-2xl border border-[#E5E5E5] bg-white py-20">
           <LoaderCircle
@@ -438,7 +604,9 @@ function BikeManagement() {
           />
 
           <h3 className="mt-4 font-semibold text-[#222222]">
-            {search ? 'Sepeda tidak ditemukan' : 'Belum ada sepeda'}
+            {search
+              ? 'Sepeda tidak ditemukan'
+              : 'Belum ada sepeda'}
           </h3>
 
           <p className="mt-2 text-sm text-[#888888]">
@@ -491,7 +659,7 @@ function BikeManagement() {
                   />
                 </div>
 
-                {/* Tombol ubah dan hapus */}
+                {/* TOMBOL UBAH DAN HAPUS */}
                 <div className="mt-5 flex gap-2 border-t border-[#EEEEEE] pt-4">
                   <button
                     type="button"
@@ -526,21 +694,25 @@ function BikeManagement() {
         </div>
       )}
 
-      {/* Modal tambah dan ubah */}
+      {/* MODAL TAMBAH DAN UBAH */}
       {modalOpen && (
         <div
           className="fixed inset-0 z-[60] flex items-center justify-center overflow-y-auto bg-black/60 p-4 backdrop-blur-sm"
           onMouseDown={(event) => {
-            if (event.target === event.currentTarget) closeModal()
+            if (event.target === event.currentTarget) {
+              closeModal()
+            }
           }}
         >
           <div className="my-auto w-full max-w-lg rounded-2xl bg-white shadow-2xl">
 
-            {/* Header modal */}
+            {/* HEADER MODAL */}
             <div className="flex items-center justify-between border-b border-[#EEEEEE] px-6 py-5">
               <div>
                 <h2 className="text-xl font-bold text-[#111111]">
-                  {editingBike ? 'Ubah Sepeda' : 'Tambah Sepeda'}
+                  {editingBike
+                    ? 'Ubah Sepeda'
+                    : 'Tambah Sepeda'}
                 </h2>
 
                 <p className="mt-1 text-xs text-[#888888]">
@@ -558,9 +730,12 @@ function BikeManagement() {
               </button>
             </div>
 
-            <form onSubmit={handleSubmit} className="space-y-5 p-6">
+            <form
+              onSubmit={handleSubmit}
+              className="space-y-5 p-6"
+            >
 
-              {/* Foto */}
+              {/* FOTO */}
               <div>
                 <label className="mb-2 block text-sm font-semibold text-[#222222]">
                   Foto Sepeda
@@ -611,7 +786,7 @@ function BikeManagement() {
                 </button>
               </div>
 
-              {/* Nama */}
+              {/* NAMA */}
               <div>
                 <label className="mb-2 block text-sm font-semibold text-[#222222]">
                   Nama Sepeda
@@ -633,7 +808,7 @@ function BikeManagement() {
                 />
               </div>
 
-              {/* Deskripsi */}
+              {/* DESKRIPSI */}
               <div>
                 <label className="mb-2 block text-sm font-semibold text-[#222222]">
                   Deskripsi{' '}
@@ -656,7 +831,7 @@ function BikeManagement() {
                 />
               </div>
 
-              {/* Informasi harga */}
+              {/* INFORMASI HARGA */}
               <div className="rounded-xl border border-[#E5E5E5] bg-[#F8F8F8] p-4">
                 <p className="text-sm font-semibold text-[#333333]">
                   Ketentuan Harga
@@ -668,15 +843,19 @@ function BikeManagement() {
                 </p>
               </div>
 
-              {/* Error */}
+              {/* ERROR */}
               {formError && (
                 <div className="flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 p-3 text-xs text-red-700">
-                  <AlertCircle size={16} className="mt-0.5 shrink-0" />
+                  <AlertCircle
+                    size={16}
+                    className="mt-0.5 shrink-0"
+                  />
+
                   <p>{formError}</p>
                 </div>
               )}
 
-              {/* Tombol modal */}
+              {/* TOMBOL MODAL */}
               <div className="flex gap-3 border-t border-[#EEEEEE] pt-5">
                 <button
                   type="button"
@@ -715,3 +894,4 @@ function BikeManagement() {
 }
 
 export default BikeManagement
+
