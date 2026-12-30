@@ -55,23 +55,23 @@ function Catalog() {
   return (
     <section
       id="catalog"
-      className="bg-[#F5F5F5] px-4 py-14 sm:px-6 sm:py-16 lg:px-10 lg:py-20"
+      className="bg-[#F5F5F5] px-3 py-12 sm:px-6 sm:py-16 lg:px-10 lg:py-20"
     >
       <div className="mx-auto max-w-7xl">
 
         {/* HEADER KATALOG */}
-        <div className="mb-8 flex flex-col justify-between gap-3 sm:mb-10 sm:flex-row sm:items-end">
+        <div className="mb-7 flex flex-col justify-between gap-3 sm:mb-10 sm:flex-row sm:items-end">
           <div>
-            <p className="mb-2 text-[10px] font-bold tracking-[0.25em] text-[#888888] sm:text-xs">
+            <p className="mb-2 text-[9px] font-bold tracking-[0.25em] text-[#888888] sm:text-xs">
               TEMUKAN SEPEDA YANG TEPAT
             </p>
 
-            <h2 className="text-3xl font-bold leading-tight tracking-tight text-[#111111] sm:text-4xl lg:text-5xl">
+            <h2 className="text-2xl font-bold leading-tight tracking-tight text-[#111111] sm:text-4xl lg:text-5xl">
               OUR BIKE <span className="text-[#999999]">CATALOG.</span>
             </h2>
           </div>
 
-          <p className="max-w-xs text-xs leading-6 text-[#777777] sm:text-sm">
+          <p className="max-w-xs text-[11px] leading-5 text-[#777777] sm:text-sm sm:leading-6">
             Temukan sepeda yang sesuai untuk menemani perjalananmu bersama
             DEROJAH.
           </p>
@@ -136,31 +136,36 @@ function Catalog() {
         {/* DATA KATALOG */}
         {!loading && !error && bikes.length > 0 && (
           <>
-            <div className="mb-5 flex items-center justify-between border-b border-[#DDDDDD] pb-3">
-              <p className="text-xs font-semibold text-[#333333]">
+            <div className="mb-4 flex items-center justify-between border-b border-[#DDDDDD] pb-3 sm:mb-5">
+              <p className="text-[10px] font-semibold text-[#333333] sm:text-xs">
                 Koleksi Sepeda DEROJAH
               </p>
 
-              <p className="text-[11px] text-[#888888]">
+              <p className="text-[9px] text-[#888888] sm:text-[11px]">
                 {bikes.length} sepeda
               </p>
             </div>
 
-            {/* GRID SEPEDA */}
-            <div className="grid grid-cols-1 gap-x-5 gap-y-7 sm:grid-cols-2 sm:gap-y-8 lg:grid-cols-3">
+            {/* GRID SEPEDA - SELALU 3 KOLOM */}
+            <div
+              className="grid w-full gap-x-2 gap-y-5 sm:gap-x-5 sm:gap-y-8"
+              style={{
+                gridTemplateColumns: 'repeat(3, minmax(0, 1fr))',
+              }}
+            >
               {bikes.map((bike) => (
                 <Link
                   key={bike.id}
                   to={`/bikes/${encodeURIComponent(bike.slug)}`}
                   aria-label={`Pilih sepeda ${bike.name}`}
-                  className="group block min-w-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111111] focus-visible:ring-offset-4"
+                  className="group block min-w-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111111] focus-visible:ring-offset-2"
                 >
-                  <article className="h-full">
+                  <article className="h-full min-w-0">
 
                     {/* GAMBAR SEPEDA */}
-                    <div className="relative aspect-[16/10] overflow-hidden bg-[#EAEAEA]">
+                    <div className="relative aspect-[4/5] w-full overflow-hidden bg-[#EAEAEA] sm:aspect-[16/10]">
                       <div className="absolute inset-0 flex items-center justify-center text-[#AAAAAA]">
-                        <Bike size={38} strokeWidth={1.1} />
+                        <Bike size={28} strokeWidth={1.1} />
                       </div>
 
                       {bike.image_url && (
@@ -168,42 +173,51 @@ function Catalog() {
                           src={bike.image_url}
                           alt={bike.name}
                           loading="lazy"
-                          className="relative z-[1] h-full w-full object-cover transition duration-500 group-hover:scale-[1.03]"
+                          className="relative z-[1] h-full w-full object-cover transition duration-500 group-hover:scale-[1.04]"
                           onError={(event) => {
                             event.currentTarget.style.display = 'none'
                           }}
                         />
                       )}
 
-                      <span className="absolute left-3 top-3 z-[2] border border-white/30 bg-black/70 px-2.5 py-1.5 text-[9px] font-semibold tracking-wider text-white backdrop-blur-sm">
+                      {/* LABEL */}
+                      <span className="absolute left-1 top-1 z-[2] border border-white/30 bg-black/70 px-1 py-1 text-[5px] font-semibold tracking-wider text-white backdrop-blur-sm sm:left-3 sm:top-3 sm:px-2.5 sm:text-[9px]">
                         DEROJAH
                       </span>
 
-                      <span className="absolute bottom-3 right-3 z-[2] flex h-8 w-8 items-center justify-center bg-white text-[#111111] transition group-hover:bg-[#111111] group-hover:text-white">
-                        <ArrowUpRight size={17} />
+                      {/* TOMBOL DETAIL */}
+                      <span className="absolute bottom-1 right-1 z-[2] flex h-5 w-5 items-center justify-center bg-white text-[#111111] transition group-hover:bg-[#111111] group-hover:text-white sm:bottom-3 sm:right-3 sm:h-8 sm:w-8">
+                        <ArrowUpRight
+                          size={11}
+                          className="sm:h-4 sm:w-4"
+                        />
                       </span>
                     </div>
 
                     {/* INFORMASI SEPEDA */}
-                    <div className="pt-3">
-                      <h3 className="truncate text-base font-bold text-[#111111] transition group-hover:text-[#666666] sm:text-lg">
+                    <div className="min-w-0 pt-2 sm:pt-3">
+
+                      <h3 className="truncate text-[10px] font-bold text-[#111111] transition group-hover:text-[#666666] sm:text-base lg:text-lg">
                         {bike.name}
                       </h3>
 
-                      <p className="mt-1 line-clamp-2 min-h-9 text-[11px] leading-[1.6] text-[#888888] sm:text-xs">
+                      <p className="mt-1 line-clamp-2 min-h-7 text-[8px] leading-[1.5] text-[#888888] sm:min-h-9 sm:text-xs">
                         {bike.description ||
                           'Informasi sepeda belum ditambahkan.'}
                       </p>
 
                       {/* PILIH SEPEDA */}
-                      <div className="mt-3 flex items-center justify-between border-t border-[#DDDDDD] pt-3">
-                        <span className="text-[10px] font-medium text-[#999999]">
+                      <div className="mt-2 flex min-w-0 items-center justify-between gap-1 border-t border-[#DDDDDD] pt-2 sm:mt-3 sm:pt-3">
+                        <span className="hidden truncate text-[9px] font-medium text-[#999999] sm:block">
                           DEROJAH BICYCLE COLLECTION
                         </span>
 
-                        <span className="flex items-center gap-1.5 text-[10px] font-bold text-[#333333] transition group-hover:text-[#888888]">
-                          Pilih Sepeda
-                          <ArrowUpRight size={14} />
+                        <span className="flex shrink-0 items-center gap-0.5 text-[8px] font-bold text-[#333333] transition group-hover:text-[#888888] sm:ml-auto sm:gap-1 sm:text-[10px]">
+                          Pilih
+                          <ArrowUpRight
+                            size={11}
+                            className="sm:h-3.5 sm:w-3.5"
+                          />
                         </span>
                       </div>
                     </div>
@@ -213,6 +227,7 @@ function Catalog() {
             </div>
           </>
         )}
+
       </div>
     </section>
   )
